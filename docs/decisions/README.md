@@ -1,0 +1,11 @@
+# Decision records
+
+Short records of the decisions that shape the code. One file per decision. A record is
+never edited after the fact; to change a decision, add a new record that supersedes it.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-model-provider-and-budget.md) | Model provider and API budget | Accepted |
+| [0002](0002-finnish-tickets.md) | Finnish tickets in scope | Accepted |
+| [0003](0003-anomaly-tool.md) | Stretch anomaly tool | Deferred to the week 4 garden walk |
+| [0004](0004-licence-and-going-public.md) | Licence and when to go public | Accepted |
