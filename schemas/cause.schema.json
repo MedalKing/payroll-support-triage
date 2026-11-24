@@ -1,0 +1,46 @@
+{
+  "additionalProperties": false,
+  "description": "One root cause in the catalogue.",
+  "properties": {
+    "description": {
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^[A-Z]{2,5}-\\d{3}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "module": {
+      "description": "Module of the fictional app the cause lives in.",
+      "minLength": 1,
+      "title": "Module",
+      "type": "string"
+    },
+    "symptoms": {
+      "description": "What a user or log would show.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Symptoms",
+      "type": "array"
+    },
+    "title": {
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "module",
+    "description",
+    "symptoms"
+  ],
+  "title": "Cause",
+  "type": "object"
+}
