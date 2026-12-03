@@ -18,21 +18,21 @@ permissions:
   contents: read
 
 env:
-  UV_VERSION: "0.13.9"
+  UV_VERSION: "0.13.12"
 
 jobs:
   lint:
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: .github/ci-run.sh make lint
 
   test:
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: .github/ci-run.sh make test
 
   # The denylist is a repo secret. Fork PRs get no secrets, so only they may skip
@@ -41,7 +41,7 @@ jobs:
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - env:
           FORBIDDEN_TERMS: ${{ secrets.FORBIDDEN_TERMS }}
           ALLOW_MISSING: >-
