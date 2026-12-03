@@ -61,6 +61,21 @@ def test_valid_examples_parse() -> None:
         ),
         pytest.param({**RESULT, "unknown": True, "unknown_reason": "?"}, id="causes-and-unknown"),
         pytest.param({"unknown": True}, id="unknown-without-reason"),
+        pytest.param(
+            {"unknown": True, "unknown_reason": "No match", "steps": RESULT["steps"]},
+            id="unknown-with-steps",
+        ),
+        pytest.param(
+            {**RESULT, "causes": [{"cause_id": "PAY-003", "confidence": True, "evidence": ["x"]}]},
+            id="bool-confidence-not-coerced",
+        ),
+        pytest.param(
+            {**RESULT, "causes": [{"cause_id": "PAY-003", "confidence": "0.5", "evidence": ["x"]}]},
+            id="string-confidence-not-coerced",
+        ),
+        pytest.param(
+            {"unknown": "true", "unknown_reason": "No match"}, id="string-bool-not-coerced"
+        ),
         pytest.param({"steps": RESULT["steps"]}, id="no-causes-not-unknown"),
         pytest.param({**RESULT, "steps": []}, id="causes-without-steps"),
         pytest.param({**RESULT, "causes": RESULT["causes"][::-1]}, id="not-ranked"),

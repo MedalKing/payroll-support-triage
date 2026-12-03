@@ -4,9 +4,9 @@ from pathlib import Path
 import pytest
 
 from payroll_triage import check_terms
-from payroll_triage.check_terms import main, parse_terms, scan_text
+from payroll_triage.check_terms import DenylistError, load_terms, main, parse_terms, scan_text
 
-FAKE_DENYLIST = "# fake denylist for tests\nAcmeWidgetCo\nzorblax error 42  # trailing comment\n\n"
+FAKE_DENYLIST = "# fake denylist\nAcmeWidgetCo\nzorblax error 42\n  # indented comment\n\n"
 
 
 @pytest.fixture
@@ -62,3 +62,26 @@ def test_skips_binary_files(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None
 def test_missing_denylist_fails_unless_allowed(repo: Path) -> None:
     assert main(["--root", str(repo)]) == 2
     assert main(["--root", str(repo), "--allow-missing"]) == 0
+
+
+def test_parse_terms_keeps_hash_inside_terms() -> None:
+    assert parse_terms("Error #4012: batch locked\n#comment\nZB#9\n") == [
+        "Error #4012: batch locked",
+        "ZB#9",
+    ]
+
+
+def test_empty_denylist_is_an_error_even_with_allow_missing(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(check_terms.ENV_TERMS, "# only a comment\n")
+    with pytest.raises(DenylistError):
+        load_terms(repo)
+    assert main(["--root", str(repo), "--allow-missing"]) == 2
+
+
+def test_missing_denylist_file_is_an_error_even_with_allow_missing(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(check_terms.ENV_FILE, str(repo / "nope.txt"))
+    assert main(["--root", str(repo), "--allow-missing"]) == 2

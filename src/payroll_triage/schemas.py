@@ -4,7 +4,8 @@
 - :class:`Case`: one support ticket with its error messages, log lines and ground truth.
 - :class:`TriageResult`: what every triage system returns.
 
-All models are strict: unknown fields are rejected and instances are immutable.
+All models are strict: unknown fields are rejected, types are not coerced (``"0.5"`` or
+``True`` is not a confidence) and instances are immutable.
 Run ``python -m payroll_triage.schemas`` (or ``make schema``) to export JSON Schemas.
 """
 
@@ -29,7 +30,7 @@ Language = Literal["en", "fi"]
 
 
 class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
 
 def _check_unique(ids: list[str], what: str) -> None:
@@ -108,6 +109,8 @@ class TriageResult(_Strict):
         if self.unknown:
             if self.causes:
                 raise ValueError("unknown=True cannot come with causes")
+            if self.steps:
+                raise ValueError("unknown=True cannot come with checklist steps")
             if self.unknown_reason is None:
                 raise ValueError("unknown=True needs an unknown_reason")
             return self

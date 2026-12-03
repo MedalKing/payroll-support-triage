@@ -26,7 +26,13 @@ jobs:
       - name: Test
         run: make test
 
+      # The denylist is a repo secret. Fork PRs get no secrets, so only they may skip
+      # the check; everywhere else a missing denylist fails the build.
       - name: Forbidden terms
         env:
           FORBIDDEN_TERMS: ${{ secrets.FORBIDDEN_TERMS }}
-        run: uv run python -m payroll_triage.check_terms --allow-missing
+          ALLOW_MISSING: >-
+            ${{ github.event_name == 'pull_request'
+                && github.event.pull_request.head.repo.full_name != github.repository
+                && '--allow-missing' || '' }}
+        run: uv run python -m payroll_triage.check_terms $ALLOW_MISSING

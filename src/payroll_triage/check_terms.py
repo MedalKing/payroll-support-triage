@@ -4,7 +4,12 @@ The denylist never lives in the repo. It is read from, in order:
 
 1. the ``FORBIDDEN_TERMS`` environment variable (one term per line), used in CI as a secret;
 2. the file named by ``FORBIDDEN_TERMS_FILE``, or ``.forbidden-terms`` in the repo root
-   (gitignored), one term per line, ``#`` starts a comment.
+   (gitignored), one term per line; a line starting with ``#`` is a comment, while a ``#``
+   inside a term is kept (``Error #4012`` stays whole).
+
+A configured denylist that is empty, or a ``FORBIDDEN_TERMS_FILE`` that does not exist, is a
+configuration error (exit 2) even with ``--allow-missing``; that flag only covers the case
+where no denylist is configured at all (e.g. CI on a fork PR, which gets no secrets).
 
 Matching is a case-insensitive substring match, so inflected forms are caught too.
 Output names the file, line and column and the denylist entry number, never the term
@@ -43,24 +48,40 @@ class Hit:
 
 
 def parse_terms(text: str) -> list[str]:
-    """Parse a denylist: one term per line, blank lines and ``#`` comments ignored."""
+    """Parse a denylist: one term per line; blank lines and lines starting with ``#`` ignored."""
     terms = []
     for raw in text.splitlines():
-        term = raw.split("#", 1)[0].strip()
-        if term:
+        term = raw.strip()
+        if term and not term.startswith("#"):
             terms.append(term)
     return terms
 
 
+class DenylistError(Exception):
+    """A denylist is configured but unusable (missing file or no terms)."""
+
+
 def load_terms(root: Path) -> list[str] | None:
-    """Return the denylist, or ``None`` if none is configured."""
+    """Return the denylist, or ``None`` if none is configured.
+
+    Raises :class:`DenylistError` if one is configured but missing or empty.
+    """
     env = os.environ.get(ENV_TERMS, "")
     if env.strip():
-        return parse_terms(env)
-    path = Path(os.environ.get(ENV_FILE) or root / DEFAULT_FILE)
-    if path.is_file():
-        return parse_terms(path.read_text(encoding="utf-8"))
-    return None
+        source, text = ENV_TERMS, env
+    elif os.environ.get(ENV_FILE):
+        path = Path(os.environ[ENV_FILE])
+        if not path.is_file():
+            raise DenylistError(f"{ENV_FILE} points to a file that does not exist")
+        source, text = ENV_FILE, path.read_text(encoding="utf-8")
+    elif (root / DEFAULT_FILE).is_file():
+        source, text = DEFAULT_FILE, (root / DEFAULT_FILE).read_text(encoding="utf-8")
+    else:
+        return None
+    terms = parse_terms(text)
+    if not terms:
+        raise DenylistError(f"denylist from {source} has no terms")
+    return terms
 
 
 def list_files(root: Path) -> list[str]:
@@ -113,8 +134,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    terms = load_terms(args.root)
-    if not terms:
+    try:
+        terms = load_terms(args.root)
+    except DenylistError as err:
+        print(f"check_terms: {err}", file=sys.stderr)
+        return 2
+    if terms is None:
         msg = f"no denylist found: set {ENV_TERMS} or create {DEFAULT_FILE}"
         if args.allow_missing:
             print(f"::warning::check_terms skipped, {msg}")
