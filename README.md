@@ -6,7 +6,7 @@ All data is synthetic. The payroll and invoicing app, its companies, people and 
 
 ## Development
 
-Needs [uv](https://docs.astral.sh/uv/). Python 3.12 is installed by uv if missing.
+Needs [uv](https://docs.astral.sh/uv/). Python 3.15 is installed by uv if missing.
 
 ```sh
 uv sync          # install
