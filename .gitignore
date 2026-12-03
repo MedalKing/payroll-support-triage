@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Private denylist for make check-terms (never commit)
+.forbidden-terms

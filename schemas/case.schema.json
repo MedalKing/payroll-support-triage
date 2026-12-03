@@ -1,0 +1,66 @@
+{
+  "additionalProperties": false,
+  "description": "One support ticket with its context and ground truth.\n\nGround truth is either one or more cause IDs (a ticket can show symptoms of two causes)\nor ``unknown=True`` when no catalogued cause applies. Never both.",
+  "properties": {
+    "body": {
+      "minLength": 1,
+      "title": "Body",
+      "type": "string"
+    },
+    "cause_ids": {
+      "items": {
+        "pattern": "^[A-Z]{2,5}-\\d{3}$",
+        "type": "string"
+      },
+      "title": "Cause Ids",
+      "type": "array"
+    },
+    "error_messages": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Error Messages",
+      "type": "array"
+    },
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "language": {
+      "enum": [
+        "en",
+        "fi"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
+    "log_lines": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Log Lines",
+      "type": "array"
+    },
+    "subject": {
+      "minLength": 1,
+      "title": "Subject",
+      "type": "string"
+    },
+    "unknown": {
+      "default": false,
+      "title": "Unknown",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "language",
+    "subject",
+    "body"
+  ],
+  "title": "Case",
+  "type": "object"
+}

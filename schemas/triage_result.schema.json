@@ -1,0 +1,98 @@
+{
+  "$defs": {
+    "ChecklistStep": {
+      "additionalProperties": false,
+      "description": "One diagnosis or fix step. Every step must cite a knowledge-base passage.",
+      "properties": {
+        "citation": {
+          "pattern": "^RB-[A-Z]{2,5}-\\d{3}#\\d+$",
+          "title": "Citation",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "citation"
+      ],
+      "title": "ChecklistStep",
+      "type": "object"
+    },
+    "RankedCause": {
+      "additionalProperties": false,
+      "description": "One candidate cause with a confidence and the evidence behind it.",
+      "properties": {
+        "cause_id": {
+          "pattern": "^[A-Z]{2,5}-\\d{3}$",
+          "title": "Cause Id",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "description": "Quotes or pointers into the ticket, errors, logs or tool output.",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cause_id",
+        "confidence",
+        "evidence"
+      ],
+      "title": "RankedCause",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Output of every triage system.\n\nEither ranked causes (highest confidence first) with checklist steps, or an explicit\n``unknown=True`` with a reason. Never both.",
+  "properties": {
+    "causes": {
+      "items": {
+        "$ref": "#/$defs/RankedCause"
+      },
+      "title": "Causes",
+      "type": "array"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/ChecklistStep"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "unknown": {
+      "default": false,
+      "title": "Unknown",
+      "type": "boolean"
+    },
+    "unknown_reason": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Unknown Reason"
+    }
+  },
+  "title": "TriageResult",
+  "type": "object"
+}

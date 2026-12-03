@@ -1,2 +1,39 @@
 # payroll-support-triage
-LLM support triage assistant for a simulated payroll and invoicing system: RAG, tool calling and evals on synthetic data
+
+LLM support triage assistant for a simulated payroll and invoicing system: RAG, tool calling and evals on synthetic data.
+
+All data is synthetic. The payroll and invoicing app, its companies, people and tickets are fictional.
+
+## Development
+
+Needs [uv](https://docs.astral.sh/uv/). Python 3.12 is installed by uv if missing.
+
+```sh
+uv sync          # install
+make test        # pytest
+make lint        # ruff check + format check
+make schema      # export JSON Schemas of the core models to schemas/
+make check-terms # scan the repo for forbidden terms
+make check       # everything CI runs
+```
+
+### Forbidden-terms check
+
+The repo must never contain real company, product or people's names or real-system error texts.
+`make check-terms` scans every tracked and untracked (non-ignored) file against a denylist that
+lives **outside** the repo:
+
+- locally: a gitignored `.forbidden-terms` file in the repo root, one term per line, `#` for comments;
+- in CI: the `FORBIDDEN_TERMS` repository secret, same format.
+
+It prints file, line and denylist entry number, never the term itself. If the secret is not set,
+CI only warns.
+
+### Core contract
+
+`src/payroll_triage/schemas.py` holds the typed models shared by every system: `Cause`, `Case` and
+`TriageResult`. Their JSON Schemas are committed in `schemas/`; a test fails if they drift.
+
+## Decisions
+
+See [`docs/decisions/`](docs/decisions/).
