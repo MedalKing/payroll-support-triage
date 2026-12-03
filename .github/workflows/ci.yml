@@ -1,38 +1,51 @@
+# Runs on ci-runner-01 (self-hosted, a fresh runner container per job; this repo has three
+# runners, so the jobs below run side by side). Private repo only: before the repo goes public,
+# switch runs-on back to ubuntu-latest (see the pre-publish audit, #41).
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# A new push to a PR cancels its older run, so stale runs don't hold the runners.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
+env:
+  UV_VERSION: "0.13.9"
+
 jobs:
-  check:
-    runs-on: ubuntu-latest
+  lint:
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - run: .github/ci-run.sh make lint
 
-      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
+  test:
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: .github/ci-run.sh make test
 
-      - name: Install
-        run: uv sync --locked
-
-      - name: Lint
-        run: make lint
-
-      - name: Test
-        run: make test
-
-      # The denylist is a repo secret. Fork PRs get no secrets, so only they may skip
-      # the check; everywhere else a missing denylist fails the build.
-      - name: Forbidden terms
-        env:
+  # The denylist is a repo secret. Fork PRs get no secrets, so only they may skip
+  # the check; everywhere else a missing denylist fails the build.
+  forbidden-terms:
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - env:
           FORBIDDEN_TERMS: ${{ secrets.FORBIDDEN_TERMS }}
           ALLOW_MISSING: >-
             ${{ github.event_name == 'pull_request'
                 && github.event.pull_request.head.repo.full_name != github.repository
                 && '--allow-missing' || '' }}
-        run: uv run python -m payroll_triage.check_terms $ALLOW_MISSING
+        run: .github/ci-run.sh uv run python -m payroll_triage.check_terms $ALLOW_MISSING
