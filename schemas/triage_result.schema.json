@@ -5,7 +5,7 @@
       "description": "One diagnosis or fix step. Every step must cite a knowledge-base passage.",
       "properties": {
         "citation": {
-          "pattern": "^RB-[A-Z]{2,5}-\\d{3}#\\d+$",
+          "pattern": "^RB-[A-Z]{2,5}-[0-9]{3}#[1-9][0-9]*$",
           "title": "Citation",
           "type": "string"
         },
@@ -27,7 +27,7 @@
       "description": "One candidate cause with a confidence and the evidence behind it.",
       "properties": {
         "cause_id": {
-          "pattern": "^[A-Z]{2,5}-\\d{3}$",
+          "pattern": "^[A-Z]{2,5}-[0-9]{3}$",
           "title": "Cause Id",
           "type": "string"
         },

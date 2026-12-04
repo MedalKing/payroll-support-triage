@@ -1,7 +1,9 @@
 # Decision records
 
-Short records of the decisions that shape the code. One file per decision. A record is
-never edited after the fact; to change a decision, add a new record that supersedes it.
+Short records of the decisions that shape the code. One file per decision. An accepted record
+is never rewritten; to change a decision, add a new record that supersedes it. A deferred record
+is the one exception: when the decision is made, its outcome is appended to it and its status
+updated.
 
 | # | Decision | Status |
 | --- | --- | --- |

@@ -9,7 +9,7 @@
     },
     "cause_ids": {
       "items": {
-        "pattern": "^[A-Z]{2,5}-\\d{3}$",
+        "pattern": "^[A-Z]{2,5}-[0-9]{3}$",
         "type": "string"
       },
       "title": "Cause Ids",

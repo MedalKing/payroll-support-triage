@@ -10,14 +10,14 @@
     "error_codes": {
       "description": "Error codes this cause can produce.",
       "items": {
-        "pattern": "^SV-[A-Z]{3}-[1-5]\\d{3}$",
+        "pattern": "^SV-[A-Z]{3}-[1-5][0-9]{3}$",
         "type": "string"
       },
       "title": "Error Codes",
       "type": "array"
     },
     "id": {
-      "pattern": "^[A-Z]{2,5}-\\d{3}$",
+      "pattern": "^[A-Z]{2,5}-[0-9]{3}$",
       "title": "Id",
       "type": "string"
     },
