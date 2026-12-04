@@ -1,0 +1,80 @@
+# Saldovik error-code registry. Every code the app can show is defined here exactly once.
+# Format and failure classes: docs/app.md. All codes and messages are invented.
+# {placeholders} are filled by the simulator.
+
+- code: SV-PAY-1021
+  message: "Pay row {row} for employee {employee}: pay type {paytype} needs a quantity."
+- code: SV-PAY-2104
+  message: "Pay run {period} is locked. Unlock it before changing pay rows."
+- code: SV-PAY-2110
+  message: "Pay run {period} cannot be approved: {n} employees have unconfirmed absences."
+- code: SV-PAY-4005
+  message: "Pay type {paytype} has no calculation rule valid on {date}."
+- code: SV-PAY-5013
+  message: "Calculation of pay run {period} stopped after {n} of {total} employees."
+
+- code: SV-TAX-1007
+  message: "Tax card for employee {employee} has no withholding rate for {year}. The default rate was applied."
+- code: SV-TAX-1012
+  message: "Tax card file row {row}: the personal ID is not in a recognised format."
+- code: SV-TAX-2003
+  message: "Tax card for employee {employee} starts on {date}, after the pay date. The previous card was used."
+- code: SV-TAX-3021
+  message: "Tax card fetch refused by the tax service: the company's authorisation has expired."
+- code: SV-TAX-5002
+  message: "Tax card fetch timed out after {seconds} s. {n} employees were not updated."
+
+- code: SV-REG-1031
+  message: "Earnings report {report}: pay type {paytype} has no income type."
+- code: SV-REG-2042
+  message: "Correction to report {report} not sent: the original report was never accepted."
+- code: SV-REG-3008
+  message: "Register rejected report {report}: the reported period does not match the payment date."
+- code: SV-REG-3015
+  message: "Register rejected report {report}: the sender is not authorised to report for payer {company}."
+- code: SV-REG-3019
+  message: "Register rejected report {report}: a report with the same payment ID already exists."
+- code: SV-REG-5020
+  message: "Report delivery queue stalled. {n} reports waiting since {time}."
+
+- code: SV-BNK-1004
+  message: "Employee {employee} has no bank account. The payment was left out of batch {batch}."
+- code: SV-BNK-1009
+  message: "Bank account for employee {employee} failed the format check."
+- code: SV-BNK-3012
+  message: "Bank returned status REJECTED for batch {batch}: creditor account invalid ({n} of {total} payments)."
+- code: SV-BNK-3020
+  message: "Bank rejected batch {batch}: the requested payment date {date} is not a banking day."
+- code: SV-BNK-3027
+  message: "Bank rejected batch {batch}: a file with the same message ID was already received."
+- code: SV-BNK-4011
+  message: "Company {company} has no paying account set for salary payments."
+
+- code: SV-EIN-1016
+  message: "Invoice {invoice} has no buyer reference and cannot be routed to a company."
+- code: SV-EIN-1022
+  message: "Invoice {invoice}: supplier business ID {business_id} is not in the supplier register."
+- code: SV-EIN-1030
+  message: "Invoice {invoice}: line totals {lines} do not add up to the invoice total {total}."
+- code: SV-EIN-2009
+  message: "Invoice {invoice} from supplier {supplier} already exists. The new copy is on hold."
+- code: SV-EIN-3004
+  message: "Operator refused delivery: receiving address {address} is not active."
+
+- code: SV-LED-1019
+  message: "Journal {journal} does not balance: difference {amount}."
+- code: SV-LED-2014
+  message: "Ledger period {period} is closed. Journal {journal} was not posted."
+- code: SV-LED-4002
+  message: "Pay type {paytype} has no ledger account. Journal {journal} was not posted."
+- code: SV-LED-4008
+  message: "VAT code {vat_code} is not valid on {date}."
+
+- code: SV-ACL-2011
+  message: "Approval by {user} refused: the same user prepared pay run {period}."
+- code: SV-ACL-3002
+  message: "Sign-in failed: the identity provider returned an error for {user}."
+- code: SV-ACL-4001
+  message: "User {user} has no role with approval rights in company {company}."
+- code: SV-ACL-4006
+  message: "User {user} has no access to company {company}."

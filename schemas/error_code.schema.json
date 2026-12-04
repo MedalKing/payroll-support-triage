@@ -1,0 +1,23 @@
+{
+  "additionalProperties": false,
+  "description": "One error code the app can show, defined once in the error-code registry.",
+  "properties": {
+    "code": {
+      "pattern": "^SV-[A-Z]{3}-[1-5]\\d{3}$",
+      "title": "Code",
+      "type": "string"
+    },
+    "message": {
+      "description": "Message shown to the user; the simulator fills the {placeholders}.",
+      "minLength": 1,
+      "title": "Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "message"
+  ],
+  "title": "ErrorCode",
+  "type": "object"
+}

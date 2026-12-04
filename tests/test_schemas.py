@@ -10,9 +10,11 @@ SCHEMA_DIR = Path(__file__).resolve().parents[1] / "schemas"
 CAUSE = {
     "id": "PAY-003",
     "title": "Tax card not applied to the run",
-    "module": "payroll",
+    "module": "PAY",
     "description": "The employee's new withholding rate was saved after the run was locked.",
     "symptoms": ["Net pay uses the old withholding rate"],
+    "error_codes": ["SV-PAY-2104"],
+    "log_signature": "code=SV-PAY-2104",
 }
 
 CASE = {
@@ -102,9 +104,25 @@ def test_bad_cases_are_rejected(bad: dict) -> None:
         Case.model_validate(bad)
 
 
-def test_cause_needs_symptoms() -> None:
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {**CAUSE, "symptoms": []},
+        {**CAUSE, "module": "payroll"},
+        {**CAUSE, "module": "TAX"},
+        {**CAUSE, "error_codes": ["PAY-2104"]},
+        {**CAUSE, "error_codes": ["SV-PAY-6104"]},
+        {**CAUSE, "error_codes": ["SV-PAY-2104", "SV-PAY-2104"]},
+        {k: v for k, v in CAUSE.items() if k != "log_signature"},
+    ],
+)
+def test_bad_causes_are_rejected(bad: dict) -> None:
     with pytest.raises(ValidationError):
-        Cause.model_validate({**CAUSE, "symptoms": []})
+        Cause.model_validate(bad)
+
+
+def test_silent_cause_without_error_codes_is_allowed() -> None:
+    assert Cause.model_validate({**CAUSE, "error_codes": []}).error_codes == []
 
 
 @pytest.mark.parametrize("name", sorted(EXPORTS))

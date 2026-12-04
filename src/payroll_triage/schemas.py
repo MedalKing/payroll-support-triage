@@ -1,5 +1,6 @@
 """Core typed contract shared by the simulator, baselines, RAG, agent, API and eval.
 
+- :class:`ErrorCode`: one error code Saldovik can show, with its message template.
 - :class:`Cause`: one entry in the cause catalogue.
 - :class:`Case`: one support ticket with its error messages, log lines and ground truth.
 - :class:`TriageResult`: what every triage system returns.
@@ -24,6 +25,12 @@ CauseId = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2,5}-\d{3}$")]
 Citation = Annotated[str, StringConstraints(pattern=r"^RB-[A-Z]{2,5}-\d{3}#\d+$")]
 """Citable knowledge-base passage, e.g. ``RB-PAY-003#2``: runbook ID plus passage number."""
 
+ErrorCodeId = Annotated[str, StringConstraints(pattern=r"^SV-[A-Z]{3}-[1-5]\d{3}$")]
+"""Saldovik error code, e.g. ``SV-BNK-3012``: module, class (1-5), number. See docs/app.md."""
+
+Module = Literal["PAY", "TAX", "REG", "BNK", "EIN", "LED", "ACL"]
+"""Module prefixes of the fictional app. See docs/app.md."""
+
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 Language = Literal["en", "fi"]
@@ -38,14 +45,41 @@ def _check_unique(ids: list[str], what: str) -> None:
         raise ValueError(f"duplicate {what}")
 
 
+class ErrorCode(_Strict):
+    """One error code the app can show, defined once in the error-code registry."""
+
+    code: ErrorCodeId
+    message: NonEmptyStr = Field(
+        description="Message shown to the user; the simulator fills the {placeholders}."
+    )
+
+
 class Cause(_Strict):
-    """One root cause in the catalogue."""
+    """One root cause in the catalogue.
+
+    The cause ID prefix must equal its module. Error codes may belong to another module: a cause
+    often surfaces downstream. Several causes may share an error code; telling them apart is the
+    triage task. A cause with no error codes fails silently and shows only in data or logs.
+    """
 
     id: CauseId
     title: NonEmptyStr
-    module: NonEmptyStr = Field(description="Module of the fictional app the cause lives in.")
+    module: Module = Field(description="Module of the fictional app the cause lives in.")
     description: NonEmptyStr
     symptoms: list[NonEmptyStr] = Field(min_length=1, description="What a user or log would show.")
+    error_codes: list[ErrorCodeId] = Field(
+        default_factory=list, description="Error codes this cause can produce."
+    )
+    log_signature: NonEmptyStr = Field(
+        description="Fragment of a log line that typically points to this cause."
+    )
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.id.split("-", 1)[0] != self.module:
+            raise ValueError(f"cause id {self.id} must start with its module {self.module}")
+        _check_unique(self.error_codes, "error_codes")
+        return self
 
 
 class Case(_Strict):
@@ -127,6 +161,7 @@ class TriageResult(_Strict):
 
 
 EXPORTS: dict[str, type[BaseModel]] = {
+    "error_code": ErrorCode,
     "cause": Cause,
     "case": Case,
     "triage_result": TriageResult,
