@@ -40,6 +40,17 @@ CI only warns.
 `data/error_codes.yaml` defines each error code and message once. `payroll_triage.catalogue`
 loads both and checks them against each other.
 
+### Simulator
+
+```sh
+uv run python -m sim world --seed 7   # writes out/sim/world.json and out/sim/identifiers.json
+```
+
+`world.json` holds synthetic companies, employees, tax cards and three months of payroll runs.
+The same seed gives byte-identical files. `identifiers.json` lists every personal identifier
+generated (identity codes, IBANs, emails, phones, names) for the PII leakage test. Identity codes
+use the 900–999 temporary range, and emails use the reserved `.example` domain.
+
 ## Decisions
 
 See [`docs/decisions/`](docs/decisions/).
