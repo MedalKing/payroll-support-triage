@@ -2,7 +2,7 @@
 
 LLM support triage assistant for a simulated payroll and invoicing system: RAG, tool calling and evals on synthetic data.
 
-All data is synthetic. The payroll and invoicing app, its companies, people and tickets are fictional.
+All data is synthetic. The payroll and invoicing app, [Saldovik](docs/app.md), and its companies, people and tickets are fictional. Public specs are only paraphrased and linked: see [docs/sources.md](docs/sources.md).
 
 ## Development
 
