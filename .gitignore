@@ -224,3 +224,6 @@ __marimo__/
 
 # Private denylist for make check-terms (never commit)
 .forbidden-terms
+
+# Simulator output (regenerate with python -m sim)
+/out/
