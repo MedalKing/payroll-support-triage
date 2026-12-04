@@ -43,8 +43,14 @@ loads both and checks them against each other.
 ### Simulator
 
 ```sh
-uv run python -m sim world --seed 7   # writes out/sim/world.json and out/sim/identifiers.json
+uv run python -m sim generate --n 200 --seed 7   # world plus out/sim/cases.jsonl
+uv run python -m sim world --seed 7              # only world.json and identifiers.json
 ```
+
+`generate` injects catalogued faults into synthetic runs. Each line of `cases.jsonl` is a `Case`:
+a template ticket, the user-facing error messages, log lines, and the injected cause as ground
+truth. Every cause appears once before any repeats. Tickets are plain templates in English until
+#16 rewrites them.
 
 `world.json` holds synthetic companies, employees, tax cards and three months of payroll runs.
 The same seed gives byte-identical files. `identifiers.json` lists every personal identifier

@@ -18,7 +18,7 @@
 - code: SV-TAX-1012
   message: "Tax card file row {row}: the personal ID is not in a recognised format."
 - code: SV-TAX-2003
-  message: "Tax card for employee {employee} starts on {date}, after the pay date. The previous card was used."
+  message: "Tax card for employee {employee} starts on {later_date}, after the pay date. The previous card was used."
 - code: SV-TAX-3021
   message: "Tax card fetch refused by the tax service: the company's authorisation has expired."
 - code: SV-TAX-5002
@@ -55,7 +55,7 @@
 - code: SV-EIN-1022
   message: "Invoice {invoice}: supplier business ID {business_id} is not in the supplier register."
 - code: SV-EIN-1030
-  message: "Invoice {invoice}: line totals {lines} do not add up to the invoice total {total}."
+  message: "Invoice {invoice}: line totals {line_sum} do not add up to the invoice total {invoice_total}."
 - code: SV-EIN-2009
   message: "Invoice {invoice} from supplier {supplier} already exists. The new copy is on hold."
 - code: SV-EIN-3004
