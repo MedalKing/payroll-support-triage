@@ -11,7 +11,13 @@ A configured denylist that is empty, or a ``FORBIDDEN_TERMS_FILE`` that does not
 configuration error (exit 2) even with ``--allow-missing``; that flag only covers the case
 where no denylist is configured at all (e.g. CI on a fork PR, which gets no secrets).
 
-Matching is a case-insensitive substring match, so inflected forms are caught too.
+Matching is a case-insensitive substring match on NFC-normalised text, so inflected forms and
+decomposed letters (``a`` + combining diaeresis) are caught too. Matching is per line: a
+multi-word term split across two lines is not found.
+
+Every file is scanned line by line, whatever its size. Files whose first bytes contain a NUL
+are treated as binary and skipped, except UTF-16 text with a byte-order mark. A symlink is not
+followed; its target path is scanned instead.
 Output names the file, line and column and the denylist entry number, never the term
 or the matching line, so CI logs do not leak the denylist.
 
@@ -24,13 +30,15 @@ import argparse
 import os
 import subprocess
 import sys
+import unicodedata
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 ENV_TERMS = "FORBIDDEN_TERMS"
 ENV_FILE = "FORBIDDEN_TERMS_FILE"
 DEFAULT_FILE = ".forbidden-terms"
-MAX_BYTES = 5_000_000
+SNIFF_BYTES = 8192
 
 
 @dataclass(frozen=True)
@@ -95,12 +103,16 @@ def list_files(root: Path) -> list[str]:
     return sorted({p for p in out.decode("utf-8").split("\0") if p})
 
 
-def scan_text(path: str, text: str, terms: list[str]) -> list[Hit]:
-    """Find every occurrence of every term in ``text``."""
-    needles = [(i, t.casefold()) for i, t in enumerate(terms, start=1)]
+def _fold(text: str) -> str:
+    return unicodedata.normalize("NFC", text).casefold()
+
+
+def scan_lines(path: str, lines: Iterable[str], terms: list[str]) -> list[Hit]:
+    """Find every occurrence of every term, line by line."""
+    needles = [(i, _fold(t)) for i, t in enumerate(terms, start=1)]
     hits = []
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        folded = line.casefold()
+    for lineno, line in enumerate(lines, start=1):
+        folded = _fold(line)
         for entry, needle in needles:
             start = folded.find(needle)
             while start != -1:
@@ -109,18 +121,44 @@ def scan_text(path: str, text: str, terms: list[str]) -> list[Hit]:
     return hits
 
 
+def scan_text(path: str, text: str, terms: list[str]) -> list[Hit]:
+    """Find every occurrence of every term in ``text``."""
+    return scan_lines(path, text.splitlines(), terms)
+
+
+def _text_lines(file: Path) -> Iterator[str] | None:
+    """Lines of a text file, or ``None`` for a binary file."""
+    with file.open("rb") as fh:
+        head = fh.read(SNIFF_BYTES)
+    if head.startswith((b"\xff\xfe", b"\xfe\xff")):
+        encoding = "utf-16"
+    elif b"\0" in head:
+        return None
+    else:
+        encoding = "utf-8"
+
+    def lines() -> Iterator[str]:
+        with file.open(encoding=encoding, errors="replace", newline=None) as fh:
+            for line in fh:
+                yield line.rstrip("\n")
+
+    return lines()
+
+
 def scan(root: Path, terms: list[str]) -> list[Hit]:
-    """Scan file paths and the contents of all text files under ``root``."""
+    """Scan file paths, symlink targets and the contents of all text files under ``root``."""
     hits: list[Hit] = []
     for rel in list_files(root):
         hits.extend(Hit(rel, 0, h.column, h.entry) for h in scan_text(rel, rel, terms))
         file = root / rel
-        if not file.is_file() or file.stat().st_size > MAX_BYTES:
+        if file.is_symlink():
+            hits.extend(scan_text(rel, os.readlink(file), terms))
             continue
-        data = file.read_bytes()
-        if b"\0" in data:
-            continue  # binary
-        hits.extend(scan_text(rel, data.decode("utf-8", errors="replace"), terms))
+        if not file.is_file():
+            continue
+        lines = _text_lines(file)
+        if lines is not None:
+            hits.extend(scan_lines(rel, lines, terms))
     return hits
 
 

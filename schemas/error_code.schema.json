@@ -3,7 +3,7 @@
   "description": "One error code the app can show, defined once in the error-code registry.",
   "properties": {
     "code": {
-      "pattern": "^SV-[A-Z]{3}-[1-5]\\d{3}$",
+      "pattern": "^SV-[A-Z]{3}-[1-5][0-9]{3}$",
       "title": "Code",
       "type": "string"
     },

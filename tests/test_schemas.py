@@ -129,3 +129,20 @@ def test_silent_cause_without_error_codes_is_allowed() -> None:
 def test_committed_json_schema_is_up_to_date(name: str) -> None:
     committed = (SCHEMA_DIR / f"{name}.schema.json").read_text(encoding="utf-8")
     assert committed == schema_json(EXPORTS[name]), "run `make schema` and commit the result"
+
+
+def test_no_stale_schema_files() -> None:
+    committed = {p.name for p in SCHEMA_DIR.glob("*.schema.json")}
+    assert committed == {f"{name}.schema.json" for name in EXPORTS}
+
+
+@pytest.mark.parametrize("bad_id", ["PAY-\u0663\u0660\u0661", "PAY-03"])
+def test_ids_need_ascii_digits(bad_id: str) -> None:
+    with pytest.raises(ValidationError):
+        Cause.model_validate({**CAUSE, "id": bad_id})
+
+
+def test_citation_passage_starts_at_one() -> None:
+    step = {"text": "Check", "citation": "RB-PAY-003#0"}
+    with pytest.raises(ValidationError):
+        TriageResult.model_validate({**RESULT, "steps": [step]})

@@ -26,8 +26,8 @@ lives **outside** the repo:
 - locally: a gitignored `.forbidden-terms` file in the repo root, one term per line, `#` for comments;
 - in CI: the `FORBIDDEN_TERMS` repository secret, same format.
 
-It prints file, line and denylist entry number, never the term itself. If the secret is not set,
-CI only warns.
+It prints file, line and denylist entry number, never the term itself. If the secret is not set, CI
+fails, except on pull requests from forks, which get no secrets and only warn.
 
 ### Core contract
 

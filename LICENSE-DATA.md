@@ -1,4 +1,4 @@
-# Data and documentation licence
+# Data and knowledge-base licence
 
 The synthetic data and knowledge-base text in this repository, which covers everything
 under `data/` and `kb/` unless a file says otherwise, is licensed under the

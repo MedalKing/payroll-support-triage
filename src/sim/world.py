@@ -210,10 +210,6 @@ def write_world(world: dict[str, Any], out_dir: Path) -> list[Path]:
     return paths
 
 
-def load_world(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 def get_run_context(run_id: str, world: dict[str, Any]) -> dict[str, Any]:
     """One run with its company and the employees paid in it. ``KeyError`` if unknown."""
     run = next((r for r in world["runs"] if r["id"] == run_id), None)

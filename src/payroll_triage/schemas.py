@@ -19,13 +19,13 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-CauseId = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2,5}-\d{3}$")]
+CauseId = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2,5}-[0-9]{3}$")]
 """Cause ID, e.g. ``PAY-003``: module prefix plus a three-digit number."""
 
-Citation = Annotated[str, StringConstraints(pattern=r"^RB-[A-Z]{2,5}-\d{3}#\d+$")]
+Citation = Annotated[str, StringConstraints(pattern=r"^RB-[A-Z]{2,5}-[0-9]{3}#[1-9][0-9]*$")]
 """Citable knowledge-base passage, e.g. ``RB-PAY-003#2``: runbook ID plus passage number."""
 
-ErrorCodeId = Annotated[str, StringConstraints(pattern=r"^SV-[A-Z]{3}-[1-5]\d{3}$")]
+ErrorCodeId = Annotated[str, StringConstraints(pattern=r"^SV-[A-Z]{3}-[1-5][0-9]{3}$")]
 """Saldovik error code, e.g. ``SV-BNK-3012``: module, class (1-5), number. See docs/app.md."""
 
 Module = Literal["PAY", "TAX", "REG", "BNK", "EIN", "LED", "ACL"]

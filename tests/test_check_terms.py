@@ -85,3 +85,33 @@ def test_missing_denylist_file_is_an_error_even_with_allow_missing(
 ) -> None:
     monkeypatch.setenv(check_terms.ENV_FILE, str(repo / "nope.txt"))
     assert main(["--root", str(repo), "--allow-missing"]) == 2
+
+
+def test_matches_decomposed_letters() -> None:
+    decomposed = "Käyttö"  # "Käyttö" with combining diaereses
+    assert scan_text("f.txt", decomposed, ["käyttö"])
+    assert scan_text("f.txt", "käyttö", [decomposed])
+
+
+def test_scans_utf16_text_with_bom(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(check_terms.ENV_TERMS, "AcmeWidgetCo")
+    (repo / "notes.txt").write_text("hello AcmeWidgetCo\n", encoding="utf-16")
+    assert main(["--root", str(repo)]) == 1
+
+
+def test_scans_large_files(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(check_terms.ENV_TERMS, "AcmeWidgetCo")
+    (repo / "big.txt").write_text("x" * 100 + "\n" * 60_000 + "AcmeWidgetCo\n")
+    assert main(["--root", str(repo)]) == 1
+
+
+def test_checks_symlink_target_instead_of_following(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    monkeypatch.setenv(check_terms.ENV_TERMS, "AcmeWidgetCo")
+    outside = tmp_path_factory.mktemp("outside") / "secret.txt"
+    outside.write_text("AcmeWidgetCo\n")
+    (repo / "link.txt").symlink_to(outside)
+    assert main(["--root", str(repo)]) == 0
+    (repo / "named.txt").symlink_to(outside.parent / "AcmeWidgetCo.txt")
+    assert main(["--root", str(repo)]) == 1
