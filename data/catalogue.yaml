@@ -239,7 +239,7 @@
     - One employee did not get paid, the rest did
     - Bank status shows a partial rejection
   error_codes: [SV-BNK-3012]
-  log_signature: "[BNK] status=REJECTED rejected=1 code=SV-BNK-3012"
+  log_signature: "[BNK] status=REJECTED rejected= code=SV-BNK-3012"
 
 - id: BNK-002
   title: Bank account entered with stray characters
