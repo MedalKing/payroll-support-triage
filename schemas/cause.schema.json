@@ -1,20 +1,43 @@
 {
   "additionalProperties": false,
-  "description": "One root cause in the catalogue.",
+  "description": "One root cause in the catalogue.\n\nThe cause ID prefix must equal its module. Error codes may belong to another module: a cause\noften surfaces downstream. Several causes may share an error code; telling them apart is the\ntriage task. A cause with no error codes fails silently and shows only in data or logs.",
   "properties": {
     "description": {
       "minLength": 1,
       "title": "Description",
       "type": "string"
     },
+    "error_codes": {
+      "description": "Error codes this cause can produce.",
+      "items": {
+        "pattern": "^SV-[A-Z]{3}-[1-5]\\d{3}$",
+        "type": "string"
+      },
+      "title": "Error Codes",
+      "type": "array"
+    },
     "id": {
       "pattern": "^[A-Z]{2,5}-\\d{3}$",
       "title": "Id",
       "type": "string"
     },
+    "log_signature": {
+      "description": "Fragment of a log line that typically points to this cause.",
+      "minLength": 1,
+      "title": "Log Signature",
+      "type": "string"
+    },
     "module": {
       "description": "Module of the fictional app the cause lives in.",
-      "minLength": 1,
+      "enum": [
+        "PAY",
+        "TAX",
+        "REG",
+        "BNK",
+        "EIN",
+        "LED",
+        "ACL"
+      ],
       "title": "Module",
       "type": "string"
     },
@@ -39,7 +62,8 @@
     "title",
     "module",
     "description",
-    "symptoms"
+    "symptoms",
+    "log_signature"
   ],
   "title": "Cause",
   "type": "object"

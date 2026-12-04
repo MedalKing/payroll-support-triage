@@ -1,0 +1,500 @@
+# Cause catalogue for Saldovik, the fictional app in docs/app.md.
+# The ground-truth label space of the eval. Each entry validates against the Cause schema.
+# Error codes refer to data/error_codes.yaml. Several causes may share a code on purpose:
+# telling them apart is the triage task. A cause without error codes fails silently.
+
+# --- PAY: payroll run -------------------------------------------------------
+
+- id: PAY-001
+  title: Pay rows edited after the run was approved
+  module: PAY
+  description: >-
+    The payroll admin approved the run, then tried to add or change pay rows. Approval locks the
+    run, so the change is refused until the run is unlocked.
+  symptoms:
+    - Saving a pay row fails with a lock message
+    - The run shows status Approved and an approval timestamp before the failed edit
+  error_codes: [SV-PAY-2104]
+  log_signature: "[PAY] action=edit_row status=APPROVED code=SV-PAY-2104"
+
+- id: PAY-002
+  title: Background export locked the run mid-edit
+  module: PAY
+  description: >-
+    A scheduled export to an outside reporting tool locks the run while it reads it. An admin
+    editing at the same moment gets the lock error, even though nobody approved the run.
+  symptoms:
+    - Lock error while the run is still in status Draft
+    - The error clears by itself a few minutes later
+  error_codes: [SV-PAY-2104]
+  log_signature: "[PAY] lock_holder=export-job status=DRAFT code=SV-PAY-2104"
+
+- id: PAY-003
+  title: Pay type calculation rule expired at year end
+  module: PAY
+  description: >-
+    Each pay type's calculation rule has a validity period. A rule set up to end on 31 December
+    was not extended, so the first run of the new year cannot calculate that pay type.
+  symptoms:
+    - First run of January fails for employees who have the pay type
+    - Same pay type worked in December
+  error_codes: [SV-PAY-4005]
+  log_signature: "[PAY] rule_valid_to=2026-12-31 code=SV-PAY-4005"
+
+- id: PAY-004
+  title: Absences imported from time tracking left unconfirmed
+  module: PAY
+  description: >-
+    Absences come in from the time-tracking integration as proposals. Someone must confirm them
+    before approval. After an integration update they arrive unconfirmed and block the run.
+  symptoms:
+    - Approve button gives an error listing several employees
+    - Absence list shows entries with status Proposed
+  error_codes: [SV-PAY-2110]
+  log_signature: "[PAY] absences_unconfirmed= code=SV-PAY-2110"
+
+- id: PAY-005
+  title: Hourly pay rows imported without a quantity
+  module: PAY
+  description: >-
+    The hours import file has an empty hours column for some rows, for example when a shift was
+    entered without an end time. Hourly pay types need a quantity, so those rows fail.
+  symptoms:
+    - Import finishes with warnings
+    - Some employees are missing hourly pay in the run
+  error_codes: [SV-PAY-1021]
+  log_signature: "[PAY] import=hours qty=null code=SV-PAY-1021"
+
+- id: PAY-006
+  title: Calculation job stopped on a large company
+  module: PAY
+  description: >-
+    For companies with many employees the calculation job can exceed its memory limit and stop
+    partway through. The run is left half calculated. This needs engineering, not the customer.
+  symptoms:
+    - Run stuck in status Calculating, or only some employees calculated
+    - Retrying gives the same result at roughly the same employee count
+  error_codes: [SV-PAY-5013]
+  log_signature: "[PAY] job=calculate exit=OOM code=SV-PAY-5013"
+
+# --- TAX: tax card import ---------------------------------------------------
+
+- id: TAX-001
+  title: Employee missing from the tax card file
+  module: TAX
+  description: >-
+    The yearly tax card file did not include a newly hired employee, so the run used the
+    default withholding rate for them.
+  symptoms:
+    - New employee's net pay much lower than expected
+    - Payslip shows the default withholding rate
+  error_codes: [SV-TAX-1007]
+  log_signature: "[TAX] employee_in_file=false code=SV-TAX-1007"
+
+- id: TAX-002
+  title: Personal ID differs between HR record and tax card
+  module: TAX
+  description: >-
+    A typo in the personal ID in the HR record, or an ID that changed, means the tax card row
+    cannot be matched to the employee. The card is ignored and the default rate applies.
+  symptoms:
+    - Default withholding rate although the employee says a card was issued
+    - Import report lists an unmatched row
+  error_codes: [SV-TAX-1007, SV-TAX-1012]
+  log_signature: "[TAX] match=none id_source=hr code=SV-TAX-1007"
+
+- id: TAX-003
+  title: Revised tax card starts after the pay date
+  module: TAX
+  description: >-
+    The employee got a revised card valid from a date after the pay date of a backdated or
+    early run. The earlier card is used, which is correct but looks like the new card was ignored.
+  symptoms:
+    - Employee reports the new withholding rate was not used
+    - Tax card list shows two cards for the year
+  error_codes: [SV-TAX-2003]
+  log_signature: "[TAX] card_valid_from>pay_date code=SV-TAX-2003"
+
+- id: TAX-004
+  title: Income limit counter reset after a mid-year migration
+  module: TAX
+  description: >-
+    The company moved to Saldovik mid-year without importing year-to-date income. The income
+    limit counter started from zero, so the higher rate above the limit is never applied.
+    Nothing errors; the employee owes tax at year end.
+  symptoms:
+    - Withholding stays at the base rate although income is above the card's limit
+    - No error anywhere
+  error_codes: []
+  log_signature: "[TAX] ytd_income_source=none migrated=true"
+
+- id: TAX-005
+  title: Tax service authorisation expired
+  module: TAX
+  description: >-
+    Automatic tax card fetch uses an authorisation the company grants Saldovik. It expires after
+    a fixed time and must be renewed by the company admin. After expiry every fetch is refused.
+  symptoms:
+    - No tax cards updated this year
+    - Fetch fails for every employee at once
+  error_codes: [SV-TAX-3021]
+  log_signature: "[TAX] fetch status=401 code=SV-TAX-3021"
+
+- id: TAX-006
+  title: Tax card fetch timed out during peak load
+  module: TAX
+  description: >-
+    In early January many companies fetch cards at once and the tax service responds slowly.
+    The fetch times out and part of the employees are not updated. A retry later usually works.
+  symptoms:
+    - Some employees updated, others not
+    - Happens in the first days of the year
+  error_codes: [SV-TAX-5002]
+  log_signature: "[TAX] fetch timeout_s=120 code=SV-TAX-5002"
+
+# --- REG: earnings reporting ------------------------------------------------
+
+- id: REG-001
+  title: New pay type has no income type
+  module: REG
+  description: >-
+    Every pay type must map to an income type for the earnings report. A new pay type was
+    created without one, so reports for employees who got it cannot be built.
+  symptoms:
+    - Earnings reports stay in status Not sent after payroll
+    - Only employees with the new pay type are affected
+  error_codes: [SV-REG-1031]
+  log_signature: "[REG] income_type=null code=SV-REG-1031"
+
+- id: REG-002
+  title: Correction sent before the original report was accepted
+  module: REG
+  description: >-
+    The admin fixed a mistake and sent a correction while the original report was still waiting
+    for the register's answer. Saldovik refuses to send a correction to a report that was never
+    accepted.
+  symptoms:
+    - Correction stays unsent with an error
+    - Original report shows status Sent, not Accepted
+  error_codes: [SV-REG-2042]
+  log_signature: "[REG] original_status=SENT action=correct code=SV-REG-2042"
+
+- id: REG-003
+  title: Reversed run reported with the old payment date
+  module: REG
+  description: >-
+    A run was reversed and recalculated with a new payment date, but the report kept the old
+    period, so the register rejects it.
+  symptoms:
+    - Register rejects reports right after a reversal
+    - Payment date in the run differs from the period in the report
+  error_codes: [SV-REG-3008]
+  log_signature: "[REG] run_reversed=true code=SV-REG-3008"
+
+- id: REG-004
+  title: Accounting firm not authorised to report for the client
+  module: REG
+  description: >-
+    The accounting firm sends reports for its client companies. The client's authorisation for
+    the firm lapsed or was never given, so the register refuses the firm's reports.
+  symptoms:
+    - All reports for one client company rejected, other clients fine
+    - Rejection mentions the sender
+  error_codes: [SV-REG-3015]
+  log_signature: "[REG] sender_role=accounting_firm code=SV-REG-3015"
+
+- id: REG-005
+  title: Delivery queue stalled after certificate renewal
+  module: REG
+  description: >-
+    After Saldovik renewed its connection certificate the delivery worker kept the old one in
+    memory and could not connect. Reports pile up across all customers. Engineering issue.
+  symptoms:
+    - Reports stuck in status Queued for hours
+    - Several customers report the same thing on the same day
+  error_codes: [SV-REG-5020]
+  log_signature: "[REG] worker=delivery tls=handshake_failed code=SV-REG-5020"
+
+- id: REG-006
+  title: Report sent twice after the run was reopened
+  module: REG
+  description: >-
+    The run was reopened and approved again without changes. Saldovik built new reports with
+    the same payment IDs and sent them, and the register rejects the duplicates.
+  symptoms:
+    - Rejections for reports whose originals are accepted
+    - Run history shows two approvals
+  error_codes: [SV-REG-3019]
+  log_signature: "[REG] approvals=2 code=SV-REG-3019"
+
+# --- BNK: bank payment file -------------------------------------------------
+
+- id: BNK-001
+  title: Employee's bank account closed
+  module: BNK
+  description: >-
+    The employee closed the account and did not tell HR. The account still passes the format
+    check, so the batch is sent, and the bank rejects that one payment.
+  symptoms:
+    - One employee did not get paid, the rest did
+    - Bank status shows a partial rejection
+  error_codes: [SV-BNK-3012]
+  log_signature: "[BNK] status=REJECTED rejected=1 code=SV-BNK-3012"
+
+- id: BNK-002
+  title: Bank account entered with stray characters
+  module: BNK
+  description: >-
+    The account number was pasted with a space, a lowercase letter or a hidden character. The
+    UI catches it, but the HR import skips the check, so the bank rejects the payment later.
+  symptoms:
+    - Format error when saving the employee, or a bank rejection after an HR import
+    - The account looks correct on screen
+  error_codes: [SV-BNK-1009, SV-BNK-3012]
+  log_signature: "[BNK] account_source=hr_import code=SV-BNK-3012"
+
+- id: BNK-003
+  title: New hire without a bank account
+  module: BNK
+  description: >-
+    A new employee was added to payroll before their bank account was entered. Their payment is
+    left out of the batch and has to be paid separately.
+  symptoms:
+    - New employee not paid on pay day
+    - Batch has one payment fewer than the run has employees
+  error_codes: [SV-BNK-1004]
+  log_signature: "[BNK] account=null code=SV-BNK-1004"
+
+- id: BNK-004
+  title: Pay date falls on a bank holiday
+  module: BNK
+  description: >-
+    The pay date was set to a public holiday, so the bank rejects the whole batch. Typical
+    around midsummer, Christmas and Easter.
+  symptoms:
+    - Whole batch rejected
+    - Pay date is a public holiday or weekend
+  error_codes: [SV-BNK-3020]
+  log_signature: "[BNK] status=REJECTED scope=batch code=SV-BNK-3020"
+
+- id: BNK-005
+  title: Batch resent after a timeout
+  module: BNK
+  description: >-
+    Sending the payment file timed out, but the bank had in fact received it. The admin pressed
+    send again, and the bank rejects the second copy as a duplicate. Employees are paid once.
+  symptoms:
+    - Rejection right after a timeout message
+    - Admin worried employees are paid twice
+  error_codes: [SV-BNK-3027]
+  log_signature: "[BNK] resend=true code=SV-BNK-3027"
+
+- id: BNK-006
+  title: Paying account missing after the company changed banks
+  module: BNK
+  description: >-
+    The company moved to a new bank and removed the old account before adding the new one as
+    the salary paying account. No payment file can be built.
+  symptoms:
+    - Payment file cannot be created at all
+    - Company bank settings changed recently
+  error_codes: [SV-BNK-4011]
+  log_signature: "[BNK] debtor_account=null code=SV-BNK-4011"
+
+# --- EIN: e-invoice import --------------------------------------------------
+
+- id: EIN-001
+  title: Supplier not in the supplier register
+  module: EIN
+  description: >-
+    A first invoice from a new supplier arrives before anyone added the supplier. The invoice is
+    held until the supplier is created.
+  symptoms:
+    - Invoice waits in the inbox and is not on the approval list
+    - Supplier is new
+  error_codes: [SV-EIN-1022]
+  log_signature: "[EIN] supplier_known=false code=SV-EIN-1022"
+
+- id: EIN-002
+  title: Supplier sent the same invoice twice
+  module: EIN
+  description: >-
+    The supplier re-sent an invoice, for example after a reminder. The copy is held as a
+    duplicate so it is not paid twice.
+  symptoms:
+    - Invoice on hold with a duplicate note
+    - Same invoice number and amount as an earlier invoice
+  error_codes: [SV-EIN-2009]
+  log_signature: "[EIN] duplicate_of= code=SV-EIN-2009"
+
+- id: EIN-003
+  title: Supplier's business ID changed after a merger
+  module: EIN
+  description: >-
+    The supplier merged into another company and now invoices with the new business ID. The
+    known supplier record has the old ID, so matching fails.
+  symptoms:
+    - Invoices from a long-time supplier suddenly held
+    - Supplier name looks the same
+  error_codes: [SV-EIN-1022]
+  log_signature: "[EIN] supplier_name_match=true id_match=false code=SV-EIN-1022"
+
+- id: EIN-004
+  title: E-invoice address not activated after a change
+  module: EIN
+  description: >-
+    The company changed its e-invoice receiving address, but the new address was never
+    activated with the operator. Invoices to it are refused upstream and never reach Saldovik.
+  symptoms:
+    - Suppliers say invoices were sent, but nothing arrives
+    - No new invoices for several days
+  error_codes: [SV-EIN-3004]
+  log_signature: "[EIN] operator=refused address_status=inactive code=SV-EIN-3004"
+
+- id: EIN-005
+  title: Line VAT rounded differently from the total
+  module: EIN
+  description: >-
+    The supplier's software rounds VAT per line while the total is rounded once, so the lines
+    and the total differ by a cent or two. The invoice is held for review.
+  symptoms:
+    - Invoice held with a difference of a few cents
+    - Many lines with small amounts
+  error_codes: [SV-EIN-1030]
+  log_signature: "[EIN] diff_abs<0.05 code=SV-EIN-1030"
+
+- id: EIN-006
+  title: Invoice sent without a buyer reference
+  module: EIN
+  description: >-
+    The company receives invoices for several group companies at one address and routes them by
+    buyer reference. A supplier left the reference out, so the invoice cannot be routed.
+  symptoms:
+    - Invoice stuck in the shared inbox
+    - Only one supplier affected
+  error_codes: [SV-EIN-1016]
+  log_signature: "[EIN] buyer_ref=null code=SV-EIN-1016"
+
+# --- LED: VAT and ledger mapping --------------------------------------------
+
+- id: LED-001
+  title: New pay type has no ledger account
+  module: LED
+  description: >-
+    A pay type was added without a ledger account mapping. Payroll runs fine, but the payroll
+    journal cannot be posted.
+  symptoms:
+    - Payroll journal missing from the ledger
+    - A new pay type was used in the run
+  error_codes: [SV-LED-4002]
+  log_signature: "[LED] journal=payroll account=null code=SV-LED-4002"
+
+- id: LED-002
+  title: Old VAT code used after a rate change
+  module: LED
+  description: >-
+    The VAT rate changed on a set date and a new VAT code replaced the old one. Invoices dated
+    after the change still map to the old code, which is no longer valid.
+  symptoms:
+    - Invoice posting fails after the change date
+    - Same supplier posted fine before
+  error_codes: [SV-LED-4008]
+  log_signature: "[LED] vat_code_valid_to< code=SV-LED-4008"
+
+- id: LED-003
+  title: Late invoice approval into a closed period
+  module: LED
+  description: >-
+    An invoice was approved after the accountant closed the month. Its posting date falls in
+    the closed period, so it is not posted.
+  symptoms:
+    - Approved invoice missing from the ledger
+    - Month was closed recently
+  error_codes: [SV-LED-2014]
+  log_signature: "[LED] period_status=CLOSED code=SV-LED-2014"
+
+- id: LED-004
+  title: Cost centre split leaves a rounding difference
+  module: LED
+  description: >-
+    Salary costs are split across cost centres by percentage. With three-way splits the cents
+    do not add up, and the journal is off by a cent.
+  symptoms:
+    - Journal does not balance by one or two cents
+    - Employee has a cost centre split
+  error_codes: [SV-LED-1019]
+  log_signature: "[LED] split_parts=3 code=SV-LED-1019"
+
+- id: LED-005
+  title: Pay type mapped to the wrong ledger account
+  module: LED
+  description: >-
+    A pay type points to a wrong but valid account, for example a benefit mapped to a cash
+    salary account. Everything posts without errors; the accountant notices it in the reports.
+  symptoms:
+    - Ledger balance on one account looks too high
+    - No error anywhere
+  error_codes: []
+  log_signature: "[LED] journal=payroll mapping_changed_by="
+
+# --- ACL: users and permissions ---------------------------------------------
+
+- id: ACL-001
+  title: Approver role removed in a role clean-up
+  module: ACL
+  description: >-
+    The company admin tidied up roles and removed the approver role from the person who
+    approves payroll. They can still open the run but not approve it.
+  symptoms:
+    - Approve button missing or gives a rights error
+    - Worked last month
+  error_codes: [SV-ACL-4001]
+  log_signature: "[ACL] role_removed=approver code=SV-ACL-4001"
+
+- id: ACL-002
+  title: Accounting firm's access to the client company expired
+  module: ACL
+  description: >-
+    The client gives the accounting firm access with an end date. When it passes, the firm's
+    users lose access to that company only.
+  symptoms:
+    - Accountant cannot open one client company
+    - Other clients work
+  error_codes: [SV-ACL-4006]
+  log_signature: "[ACL] access_valid_to< code=SV-ACL-4006"
+
+- id: ACL-003
+  title: Preparer tries to approve their own run
+  module: ACL
+  description: >-
+    The company has the four-eyes rule on, so the person who prepared the run cannot approve
+    it. Common when the usual approver is on holiday.
+  symptoms:
+    - Approval refused for the user who did the run
+    - Usual approver absent
+  error_codes: [SV-ACL-2011]
+  log_signature: "[ACL] four_eyes=true preparer=approver code=SV-ACL-2011"
+
+- id: ACL-004
+  title: Single sign-on fails after identity provider change
+  module: ACL
+  description: >-
+    The company changed its identity provider settings, for example the signing certificate,
+    without updating them in Saldovik. Every user of that company fails to sign in.
+  symptoms:
+    - Nobody in the company can sign in
+    - Started the same morning for everyone
+  error_codes: [SV-ACL-3002]
+  log_signature: "[ACL] sso signature=invalid code=SV-ACL-3002"
+
+- id: ACL-005
+  title: Substitute approval period ended
+  module: ACL
+  description: >-
+    A substitute was given approval rights for the approver's holiday with an end date. The
+    holiday was extended, the rights were not, and the substitute can no longer approve.
+  symptoms:
+    - Substitute could approve last week but not now
+    - Rights error on approval
+  error_codes: [SV-ACL-4001]
+  log_signature: "[ACL] substitute_valid_to< code=SV-ACL-4001"

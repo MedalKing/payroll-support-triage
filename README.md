@@ -34,6 +34,12 @@ CI only warns.
 `src/payroll_triage/schemas.py` holds the typed models shared by every system: `Cause`, `Case` and
 `TriageResult`. Their JSON Schemas are committed in `schemas/`; a test fails if they drift.
 
+### Cause catalogue
+
+`data/catalogue.yaml` lists the failure causes of the fictional app: the label space of the eval.
+`data/error_codes.yaml` defines each error code and message once. `payroll_triage.catalogue`
+loads both and checks them against each other.
+
 ## Decisions
 
 See [`docs/decisions/`](docs/decisions/).
