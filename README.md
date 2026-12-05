@@ -40,6 +40,12 @@ fails, except on pull requests from forks, which get no secrets and only warn.
 `data/error_codes.yaml` defines each error code and message once. `payroll_triage.catalogue`
 loads both and checks them against each other.
 
+### Knowledge base
+
+`kb/runbooks/RB-<cause>.md` holds one runbook per cause: when it applies, how to check, how to
+fix, and how to prevent or escalate. Each section is a citable passage with a stable ID such as
+`RB-PAY-003#2`. `payroll_triage.kb` loads them and rejects malformed files.
+
 ### Simulator
 
 ```sh
