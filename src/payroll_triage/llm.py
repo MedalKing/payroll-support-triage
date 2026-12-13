@@ -34,6 +34,7 @@ import anthropic
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from payroll_triage.privacy import redact
 from payroll_triage.prompts import RenderedPrompt
 from payroll_triage.schemas import NonEmptyStr
 
@@ -862,7 +863,7 @@ class LLMClient:
 
     def _redact(self, text: str) -> str:
         """Single choke point for all outgoing text."""
-        return self._redactor(text)
+        return redact(self._redactor(text))
 
     def chat(
         self,
@@ -875,6 +876,7 @@ class LLMClient:
         tools: Sequence[ToolDef] = (),
         tool_choice: Literal["auto", "any", "tool"] = "auto",
         max_tokens: int | None = None,
+        remaining_usd: float | None = None,
     ) -> ChatResponse:
         if tool_choice != "auto":
             raise UnsupportedOptionError(
@@ -938,6 +940,8 @@ class LLMClient:
                 tools=redacted_tools,
             )
             est_cost = rates.cost_usd(est_input, effective_max_tokens)
+            if remaining_usd is not None and est_cost > remaining_usd:
+                raise BudgetExceededError("ticket budget exceeded")
             reservation_id = self.ledger.reserve(est_cost, run_spent_usd=self._run_spent_usd)
 
         try:

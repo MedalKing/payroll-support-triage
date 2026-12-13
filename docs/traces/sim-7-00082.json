@@ -1,0 +1,31 @@
+{
+  "id": "sim-7-00082",
+  "language": "fi",
+  "quality": "vague",
+  "truth": [
+    "BNK-002"
+  ],
+  "result": {
+    "causes": [],
+    "steps": [],
+    "unknown": true,
+    "unknown_reason": "No valid grounded response within the step limit."
+  },
+  "ms": 8753.4,
+  "calls": [
+    "search_kb",
+    "lookup_error_code"
+  ],
+  "retrieved": [
+    "RB-BNK-002#2",
+    "RB-BNK-001#1",
+    "RB-BNK-003#2",
+    "RB-BNK-006#3",
+    "RB-BNK-004#2"
+  ],
+  "cost": 0.0014902000000000001,
+  "failed": true,
+  "cached": 0,
+  "requests": 3,
+  "votes": []
+}

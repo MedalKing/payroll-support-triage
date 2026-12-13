@@ -7,12 +7,18 @@ license = "MIT"
 requires-python = ">=3.15"
 dependencies = [
     "anthropic>=2.20.0",
+    "fastapi>=0.168.0",
     "pydantic>=2.14,<3",
     "pyyaml>=6.0.3",
+    "rank-bm25>=0.2.2",
+    "scikit-learn>=1.10.0",
+    "streamlit>=1.68.0",
+    "uvicorn>=0.56.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=9.2",
     "ruff>=0.17",
 ]

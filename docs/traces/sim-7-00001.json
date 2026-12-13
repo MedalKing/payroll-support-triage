@@ -1,0 +1,56 @@
+{
+  "id": "sim-7-00001",
+  "language": "en",
+  "quality": "clear",
+  "truth": [
+    "BNK-001"
+  ],
+  "result": {
+    "causes": [
+      {
+        "cause_id": "BNK-002",
+        "confidence": 0.6,
+        "evidence": [
+          "Log line 2027-01-12T06:43:00Z shows status=REJECTED rejected=1 code=SV-BNK-3012 for run R-1111-2027-01, matching the reported 'creditor account invalid (1 of 22 payments)' message.",
+          "SV-BNK-3012 maps to BNK-002 in the error code lookup, and the KB passage RB-BNK-002#3 covers re-entering the account and paying the rejected payment again.",
+          "The logs and ticket do not name the rejected employee, so the affected account has not been confirmed."
+        ]
+      },
+      {
+        "cause_id": "BNK-001",
+        "confidence": 0.3,
+        "evidence": [
+          "SV-BNK-3012 also maps to BNK-001, which concerns employee bank account changes that were not reported to HR.",
+          "The ticket says no bank details were changed recently, which makes this less likely than BNK-002."
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "text": "Identify the employee who was not paid in batch B-20270115-03, then open Employees › Bank account for that employee and retype the account number by hand.",
+        "citation": "RB-BNK-002#3"
+      }
+    ],
+    "unknown": false,
+    "unknown_reason": null
+  },
+  "ms": 5714.38,
+  "calls": [
+    "search_kb",
+    "lookup_error_code"
+  ],
+  "retrieved": [
+    "RB-BNK-001#4",
+    "RB-BNK-002#3",
+    "RB-BNK-003#2",
+    "RB-BNK-004#2",
+    "RB-BNK-006#1"
+  ],
+  "cost": 0.0009357,
+  "failed": false,
+  "cached": 0,
+  "requests": 2,
+  "votes": [
+    false
+  ]
+}

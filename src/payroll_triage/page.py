@@ -1,0 +1,63 @@
+"""Streamlit front end. All examples come from dev."""
+
+import json
+import os
+import urllib.request
+
+import streamlit as st
+
+from payroll_triage.systems import Ticket, books, load_eval_split
+
+st.set_page_config(page_title="Saldovik · Support", page_icon="🔎")
+st.caption("SALDOVIK   /   SUPPORT DESK     ·     SYNTHETIC DATA ONLY")
+st.title("Triage a ticket")
+rows = load_eval_split("dev")
+samples = [
+    next(
+        row.case
+        for row in rows
+        if row.case.language == lang and any(f"SV-{module}-" in line for line in row.case.log_lines)
+    )
+    for lang, module in [("en", "BNK"), ("en", "TAX"), ("fi", "PAY"), ("en", "EIN")]
+]
+samples.append(next(row.case for row in rows if row.case.unknown))
+choices = {c.subject: Ticket.from_case(c) for c in samples}
+choices["Paste a new ticket"] = None
+selection = st.selectbox("Example", list(choices))
+ticket = choices[selection]
+systems = ["rules"] if os.getenv("TRIAGE_OFFLINE") == "1" else ["rules", "tfidf", "rag", "agent"]
+system = st.radio("System", systems, horizontal=True)
+text = st.text_area(
+    "Ticket and diagnostic details", ticket.text() if ticket else "", key=selection, height=140
+)
+if st.button("Run triage", type="primary", disabled=not text.strip()):
+    if not ticket or text != ticket.text():
+        ticket = Ticket(subject=selection, body=text)
+    req = urllib.request.Request(
+        f"http://127.0.0.1:8000/triage?system={system}",
+        data=ticket.model_dump_json().encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as response:
+            result = json.load(response)
+    except OSError:
+        st.error("Triage unavailable. Check the local API and model configuration.")
+        st.stop()
+    if result["unknown"]:
+        st.warning("Needs human review · " + result["unknown_reason"])
+    for c in result["causes"]:
+        book = books()["RB-" + c["cause_id"]]
+        st.subheader(f"{book.title} · {c['confidence']:.0%}")
+        st.caption(c["cause_id"])
+        for evidence in c["evidence"]:
+            st.text(evidence)
+    for step in result["steps"]:
+        st.markdown("**Next check**")
+        st.text(step["text"])
+        ref = step["citation"]
+        rb, num = ref.split("#")
+        p = books()[rb].passages[int(num) - 1]
+        st.markdown(f"[Read {ref}](#{rb}-{num})")
+        st.subheader(p.heading, anchor=f"{rb}-{num}")
+        st.markdown(p.text)
