@@ -80,6 +80,13 @@ embeddings, configured in `config/models.yaml`:
   15.1% of the full 159-case set, including cases with non-catalogued WARN/ERROR logs) to test
   abstention.
 
+### Evaluation set
+
+`data/eval/v1/` freezes the stratified dev/test split (`dev.jsonl`: 104 cases, `test.jsonl`: 55
+cases) plus `MANIFEST` with counts and SHA-256 hashes. `payroll_triage.eval_data` refuses to load
+`test` without `--final` (`final=True`), and CI pins the `test.jsonl` hash. See
+[docs/eval.md](docs/eval.md) for split statistics.
+
 ### Simulator
 
 ```sh

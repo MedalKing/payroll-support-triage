@@ -1,0 +1,47 @@
+{
+  "version": "eval-v1",
+  "seed": 42,
+  "total_count": 159,
+  "splits": {
+    "dev": {
+      "file": "dev.jsonl",
+      "count": 104,
+      "sha256": "80f060e0285483a3a29f296fe0b04742896666d0174952ea49e6b796cb8d5377",
+      "by_language": {
+        "en": 69,
+        "fi": 35
+      },
+      "by_quality": {
+        "clear": 60,
+        "vague": 44
+      },
+      "by_source": {
+        "generated": 80,
+        "hard": 8,
+        "unknown": 16
+      },
+      "unknown_count": 16,
+      "unknown_share": 0.1538
+    },
+    "test": {
+      "file": "test.jsonl",
+      "count": 55,
+      "sha256": "aac53ca96cbf1e98323a3eccf9681a19a8ced0250a2a85721ccdfc81b110846b",
+      "by_language": {
+        "en": 37,
+        "fi": 18
+      },
+      "by_quality": {
+        "clear": 29,
+        "vague": 26
+      },
+      "by_source": {
+        "generated": 40,
+        "hard": 7,
+        "unknown": 8
+      },
+      "unknown_count": 8,
+      "unknown_share": 0.1455
+    }
+  }
+}
