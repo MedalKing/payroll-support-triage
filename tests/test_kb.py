@@ -10,15 +10,13 @@ CATALOGUE = load_catalogue()
 RUNBOOKS = load_runbooks()
 
 
-def test_runbooks_exist_for_first_half_of_catalogue() -> None:
-    assert len(RUNBOOKS) * 2 >= len(CATALOGUE.causes)
-    expected = {
-        cid
-        for cid in CATALOGUE.causes
-        if cid.startswith(("PAY-", "TAX-", "REG-")) or cid in {"BNK-001", "BNK-002"}
-    }
-    loaded_causes = {rb.cause for rb in RUNBOOKS.values()}
-    assert expected <= loaded_causes
+def test_every_cause_has_a_runbook() -> None:
+    assert {rb.cause for rb in RUNBOOKS.values()} == set(CATALOGUE.causes)
+
+
+def test_every_error_code_is_covered_by_runbooks() -> None:
+    covered = {code for rb in RUNBOOKS.values() for code in rb.error_codes}
+    assert covered == set(CATALOGUE.error_codes)
 
 
 @pytest.mark.parametrize("rb", RUNBOOKS.values(), ids=lambda rb: rb.id)
