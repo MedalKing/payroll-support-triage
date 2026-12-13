@@ -227,3 +227,6 @@ __marimo__/
 
 # Simulator output (regenerate with python -m sim)
 /out/
+
+# Eval split manifests are committed
+!data/eval/*/MANIFEST
