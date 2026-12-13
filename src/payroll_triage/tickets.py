@@ -11,8 +11,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import random
 import re
+import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -36,8 +38,11 @@ USER_PROMPT_VERSION = 1
 
 TicketQuality = Literal["clear", "vague"]
 
-_CAUSE_ID_RE = re.compile(r"\b(?:PAY|TAX|REG|BNK|EIN|LED|ACL)-\d{3}\b")
+_CAUSE_ID_RE = re.compile(r"\b(?:PAY|TAX|REG|BNK|EIN|LED|ACL)-\d{3}\b", re.IGNORECASE)
 _JSON_FENCE_RE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.S)
+_INVOICE_CAUSES = frozenset({"LED-002", "LED-003"})
+_COMPANY_RE = re.compile(r"Company:\s*([^.]+)\.")
+_PERIOD_RE = re.compile(r"pay run\s+(\d{4}-\d{2})")
 
 
 class TicketGenerationError(RuntimeError):
@@ -125,6 +130,38 @@ def _parse_rewrite_json(raw_text: str, case_id: str) -> _RewrittenText:
     return parsed
 
 
+def _context_note_for(case: Case, cause_id: str, module: str) -> str:
+    """Build a module-appropriate context note without leaking payroll terms into invoice cases."""
+    company_m = _COMPANY_RE.search(case.body)
+    company = company_m.group(1).strip() if company_m else "the customer company"
+    period_m = _PERIOD_RE.search(case.body)
+    period = period_m.group(1) if period_m else "the current period"
+
+    if module == "EIN" or cause_id in _INVOICE_CAUSES:
+        return (
+            f"Company: {company}, purchase invoice workflow for accounting period {period}. "
+            "This is a purchase invoicing / ledger issue, not a payroll run."
+        )
+    if cause_id == "TAX-004":
+        return (
+            f"Company: {company}. The company migrated to Saldovik mid-year (in July) without "
+            "importing prior year-to-date income, noticed on an autumn payroll run."
+        )
+    return case.body
+
+
+def _atomic_write(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        os.replace(tmp_name, path)
+    except BaseException:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
+
+
 def rewrite_case(
     case: Case,
     *,
@@ -135,7 +172,8 @@ def rewrite_case(
     seed: int,
 ) -> TicketRecord:
     """Paraphrase one simulated case into a realistic EN/FI ticket."""
-    cause = catalogue.causes[case.cause_ids[0]]
+    cause_id = case.cause_ids[0]
+    cause = catalogue.causes[cause_id]
     sys_prompt = load_prompt(SYSTEM_PROMPT_NAME, SYSTEM_PROMPT_VERSION).render()
     user_prompt = load_prompt(USER_PROMPT_NAME, USER_PROMPT_VERSION).render(
         language=language,
@@ -144,7 +182,7 @@ def rewrite_case(
         cause_title=cause.title,
         symptoms="\n".join(f"- {s}" for s in cause.symptoms),
         error_messages="\n".join(f"- {m}" for m in case.error_messages) or "(none — silent fault)",
-        template_body=case.body,
+        template_body=_context_note_for(case, cause_id, cause.module),
     )
     resp = client.chat("generate", user_prompt, system=sys_prompt, max_tokens=2048)
     if resp.refused:
@@ -180,12 +218,17 @@ def generate_and_freeze(
     force: bool = False,
 ) -> tuple[Path, Path]:
     """Generate ``n`` tickets and freeze them under ``out_dir`` with a manifest."""
+    if n <= 0:
+        raise TicketGenerationError(f"n must be positive, got {n}")
     jsonl_path = out_dir / "v1.jsonl"
     manifest_path = out_dir / "MANIFEST.json"
-    if jsonl_path.exists() and not force:
-        raise TicketGenerationError(
-            f"{jsonl_path} already exists; refusing to overwrite frozen tickets without --force"
-        )
+    if not force:
+        existing = [p for p in (jsonl_path, manifest_path) if p.exists()]
+        if existing:
+            names = ", ".join(str(p) for p in existing)
+            raise TicketGenerationError(
+                f"{names} already exists; refusing to overwrite frozen tickets without --force"
+            )
 
     catalogue = load_catalogue()
     world = build_world(seed)
@@ -212,19 +255,24 @@ def generate_and_freeze(
             idx, rec = _run_one(i)
             records[idx] = rec
     else:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(_run_one, i) for i in range(len(base_cases))]
+        pool = ThreadPoolExecutor(max_workers=workers)
+        futures = [pool.submit(_run_one, i) for i in range(len(base_cases))]
+        try:
             for fut in as_completed(futures):
                 idx, rec = fut.result()
                 records[idx] = rec
+        except BaseException:
+            for fut in futures:
+                fut.cancel()
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+        else:
+            pool.shutdown(wait=True)
 
     final_records = [r for r in records if r is not None]
     assert len(final_records) == len(base_cases)
 
-    out_dir.mkdir(parents=True, exist_ok=True)
     content = "".join(r.model_dump_json() + "\n" for r in final_records)
-    jsonl_path.write_text(content, encoding="utf-8")
-
     digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
     lang_counts: dict[Language, int] = {
         "en": sum(1 for r in final_records if r.case.language == "en"),
@@ -244,7 +292,10 @@ def generate_and_freeze(
         by_language=lang_counts,
         by_quality=qual_counts,
     )
-    manifest_path.write_text(manifest.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    manifest_text = manifest.model_dump_json(indent=2) + "\n"
+
+    _atomic_write(jsonl_path, content)
+    _atomic_write(manifest_path, manifest_text)
     return jsonl_path, manifest_path
 
 
