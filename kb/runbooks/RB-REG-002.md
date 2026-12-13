@@ -25,4 +25,4 @@ A correction stays unsent with `SV-REG-2042`, and the original report is still *
 
 ## RB-REG-002#4 Prevent or escalate
 
-If the original has been in **Sent** for more than a day, check the delivery queue (RB-REG-005).
+If the original has been in **Sent** for more than a day, check the register's acknowledgement status first. If reports are instead backing up in **Queued** state without leaving Saldovik, check the delivery queue (RB-REG-005).

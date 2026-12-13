@@ -21,7 +21,8 @@ A new employee's net pay is much lower than expected and the payslip shows the d
 ## RB-TAX-001#3 Fix
 
 1. Fetch the employee's tax card again, or ask the employee for the card and enter the rate by hand.
-2. If pay was already paid at the default rate, the extra withholding is corrected in the next run.
+2. If the pay run is still open, recalculate it so the new rate applies.
+3. If pay was already paid at the default rate, confirm with the payroll administrator how the excess withholding should be adjusted (for example in a correction or a later run).
 
 ## RB-TAX-001#4 Prevent or escalate
 

@@ -12,17 +12,27 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
-from payroll_triage.schemas import Citation
+from payroll_triage.schemas import CauseId, Citation, ErrorCodeId, NonEmptyStr
 
 KB_DIR = Path(__file__).resolve().parents[2] / "kb"
-_PASSAGE = re.compile(r"^## (\S+) (.+)$", re.M)
+_H2_LINE = re.compile(r"^##(?:[ \t].*|$)", re.M)
+_PASSAGE_HEADING = re.compile(r"^## (\S+) (\S.*)$")
 _CITATION = TypeAdapter(Citation)
 
 
 class KbError(ValueError):
     """A runbook file does not follow the format."""
+
+
+class _FrontMatter(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    id: NonEmptyStr
+    cause: CauseId
+    title: NonEmptyStr
+    error_codes: list[ErrorCodeId] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -46,35 +56,48 @@ def parse_runbook(path: Path) -> Runbook:
     if not text.startswith("---\n") or "\n---\n" not in text[4:]:
         raise KbError(f"{path.name}: missing front matter")
     front_text, body = text[4:].split("\n---\n", 1)
-    front = yaml.safe_load(front_text)
-    rb_id = front.get("id")
+    try:
+        raw_front = yaml.safe_load(front_text)
+    except yaml.YAMLError as err:
+        raise KbError(f"{path.name}: invalid YAML front matter: {err}") from err
+    if not isinstance(raw_front, dict):
+        raise KbError(f"{path.name}: front matter must be a mapping")
+    try:
+        front = _FrontMatter.model_validate(raw_front)
+    except ValidationError as err:
+        raise KbError(f"{path.name}: invalid front matter: {err}") from err
+
+    rb_id = front.id
     if path.stem != rb_id:
         raise KbError(f"{path.name}: file name must equal id {rb_id!r}")
-    if rb_id != f"RB-{front.get('cause')}":
+    if rb_id != f"RB-{front.cause}":
         raise KbError(f"{path.name}: id must be RB-<cause>")
 
-    matches = list(_PASSAGE.finditer(body))
-    if not matches:
+    h2_matches = list(_H2_LINE.finditer(body))
+    if not h2_matches:
         raise KbError(f"{path.name}: no passages")
     passages = []
-    for n, m in enumerate(matches, start=1):
-        pid = m.group(1)
+    for n, m in enumerate(h2_matches, start=1):
+        heading_match = _PASSAGE_HEADING.match(m.group(0))
+        if not heading_match:
+            raise KbError(f"{path.name}: malformed passage heading {m.group(0)!r}")
+        pid = heading_match.group(1)
         if pid != f"{rb_id}#{n}":
             raise KbError(f"{path.name}: passage {pid} should be {rb_id}#{n}")
         try:
             _CITATION.validate_python(pid)
         except ValidationError as err:
             raise KbError(f"{path.name}: passage id {pid} is not citable") from err
-        end = matches[n].start() if n < len(matches) else len(body)
+        end = h2_matches[n].start() if n < len(h2_matches) else len(body)
         content = body[m.end() : end].strip()
         if not content:
             raise KbError(f"{path.name}: passage {pid} is empty")
-        passages.append(Passage(id=pid, heading=m.group(2).strip(), text=content))
+        passages.append(Passage(id=pid, heading=heading_match.group(2).strip(), text=content))
     return Runbook(
         id=rb_id,
-        cause=front["cause"],
-        title=front["title"],
-        error_codes=tuple(front.get("error_codes") or ()),
+        cause=front.cause,
+        title=front.title,
+        error_codes=tuple(front.error_codes),
         passages=tuple(passages),
     )
 

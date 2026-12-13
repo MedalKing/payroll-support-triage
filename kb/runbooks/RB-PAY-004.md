@@ -15,7 +15,7 @@ Approving the run fails with `SV-PAY-2110` and a count of employees with unconfi
 ## RB-PAY-004#2 Check
 
 1. Open **Payroll › Absences** and filter by status **Proposed** for the pay period.
-2. Compare the count with the number in the error message.
+2. Compare the number of distinct employees with proposed absences against the count in the error message (one employee may have several proposed absences).
 3. If proposals appeared after an integration update, note the integration version.
 
 ## RB-PAY-004#3 Fix

@@ -15,7 +15,7 @@ A bank account looks right on screen, but saving fails the format check (`SV-BNK
 
 ## RB-BNK-002#2 Check
 
-1. Copy the stored account into a plain text editor and look for spaces or odd characters.
+1. Inspect the stored value in **Employees › Bank account** or the HR import preview (checking character length and any leading/trailing spaces or non-ASCII characters) rather than copying banking details into an external editor.
 2. In the log, look for `account_source=hr_import`.
 
 ## RB-BNK-002#3 Fix
