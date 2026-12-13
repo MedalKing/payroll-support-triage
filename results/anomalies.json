@@ -1,0 +1,161 @@
+[
+  {
+    "run": "R-1037-2027-01",
+    "enabled": false,
+    "injected": 1,
+    "flags": {
+      "flags": [
+        {
+          "slip": 1,
+          "component": "1000",
+          "score": 17.319
+        }
+      ],
+      "skipped": [
+        "3100",
+        "3200",
+        "1100",
+        "1200"
+      ]
+    },
+    "calls": [
+      "search_kb",
+      "get_run_context"
+    ],
+    "unknown": true,
+    "failed": false
+  },
+  {
+    "run": "R-1037-2027-01",
+    "enabled": true,
+    "injected": 1,
+    "flags": {
+      "flags": [
+        {
+          "slip": 1,
+          "component": "1000",
+          "score": 17.319
+        }
+      ],
+      "skipped": [
+        "3100",
+        "3200",
+        "1100",
+        "1200"
+      ]
+    },
+    "calls": [
+      "search_kb",
+      "check_run_anomalies"
+    ],
+    "unknown": false,
+    "failed": false
+  },
+  {
+    "run": "R-1037-2027-02",
+    "enabled": false,
+    "injected": 1,
+    "flags": {
+      "flags": [
+        {
+          "slip": 1,
+          "component": "1000",
+          "score": 17.319
+        }
+      ],
+      "skipped": [
+        "3100",
+        "3200",
+        "1100",
+        "1200"
+      ]
+    },
+    "calls": [
+      "search_kb",
+      "get_run_context"
+    ],
+    "unknown": true,
+    "failed": false
+  },
+  {
+    "run": "R-1037-2027-02",
+    "enabled": true,
+    "injected": 1,
+    "flags": {
+      "flags": [
+        {
+          "slip": 1,
+          "component": "1000",
+          "score": 17.319
+        }
+      ],
+      "skipped": [
+        "3100",
+        "3200",
+        "1100",
+        "1200"
+      ]
+    },
+    "calls": [
+      "search_kb",
+      "check_run_anomalies"
+    ],
+    "unknown": true,
+    "failed": false
+  },
+  {
+    "run": "R-1037-2027-03",
+    "enabled": false,
+    "injected": 1,
+    "flags": {
+      "flags": [
+        {
+          "slip": 1,
+          "component": "1000",
+          "score": 17.319
+        }
+      ],
+      "skipped": [
+        "3100",
+        "3200",
+        "1100",
+        "1200"
+      ]
+    },
+    "calls": [
+      "search_kb",
+      "get_run_context",
+      "search_kb"
+    ],
+    "unknown": false,
+    "failed": false
+  },
+  {
+    "run": "R-1037-2027-03",
+    "enabled": true,
+    "injected": 1,
+    "flags": {
+      "flags": [
+        {
+          "slip": 1,
+          "component": "1000",
+          "score": 17.319
+        }
+      ],
+      "skipped": [
+        "3100",
+        "3200",
+        "1100",
+        "1200"
+      ]
+    },
+    "calls": [
+      "search_kb",
+      "check_run_anomalies",
+      "get_run_context",
+      "search_kb"
+    ],
+    "unknown": true,
+    "failed": false
+  }
+]

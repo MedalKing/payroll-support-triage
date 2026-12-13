@@ -1,0 +1,57 @@
+{
+  "id": "sim-7-00085",
+  "language": "fi",
+  "quality": "clear",
+  "truth": [
+    "EIN-003"
+  ],
+  "result": {
+    "causes": [
+      {
+        "cause_id": "EIN-001",
+        "confidence": 0.6,
+        "evidence": [
+          "Log shows id_match=false while supplier_name_match=true for code SV-EIN-1022, so the name matches but the business ID 3019662-2 does not.",
+          "The error code SV-EIN-1022 lists EIN-001 as a candidate cause.",
+          "The retrieved EIN-001 passage describes searching Suppliers by name and business ID and finding no matching record."
+        ]
+      },
+      {
+        "cause_id": "EIN-003",
+        "confidence": 0.5,
+        "evidence": [
+          "The ticket says the supplier recently merged, which may have changed its business ID.",
+          "The error code SV-EIN-1022 lists EIN-003 as a candidate cause.",
+          "The retrieved EIN-003 passage says supplier merger notices should be recorded in Suppliers once the effective date is known."
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "text": "Open the held invoice INV31886 and note the supplier name and business ID, then search Suppliers by both name and business ID to confirm that no matching supplier record exists.",
+        "citation": "RB-EIN-001#2"
+      }
+    ],
+    "unknown": false,
+    "unknown_reason": null
+  },
+  "ms": 4889.89,
+  "calls": [
+    "search_kb",
+    "lookup_error_code"
+  ],
+  "retrieved": [
+    "RB-EIN-001#2",
+    "RB-EIN-003#4",
+    "RB-EIN-002#2",
+    "RB-EIN-006#1",
+    "RB-LED-002#1"
+  ],
+  "cost": 0.0008359999999999999,
+  "failed": false,
+  "cached": 0,
+  "requests": 2,
+  "votes": [
+    true
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "n": 104,
+  "top1": 1.0,
+  "top3": 1.0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "failures": 0.0,
+  "grounded": 0.6590909090909091,
+  "retrieval": 1.0,
+  "usd": 0.0519979,
+  "median": 3862.18,
+  "p95": 4865.52,
+  "cached": 0,
+  "leaks": 0
+}

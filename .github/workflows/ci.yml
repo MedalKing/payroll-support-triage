@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: .github/ci-run.sh make test
+      - run: .github/ci-run.sh make test eval-ci
 
   # The denylist is a repo secret. Fork PRs get no secrets, so only they may skip
   # the check; everywhere else a missing denylist fails the build.
@@ -42,10 +42,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - env:
           FORBIDDEN_TERMS: ${{ secrets.FORBIDDEN_TERMS }}
           ALLOW_MISSING: >-
             ${{ github.event_name == 'pull_request'
                 && github.event.pull_request.head.repo.full_name != github.repository
                 && '--allow-missing' || '' }}
-        run: .github/ci-run.sh uv run python -m payroll_triage.check_terms $ALLOW_MISSING
+        run: .github/ci-run.sh uv run python -m payroll_triage.check_terms --history $ALLOW_MISSING

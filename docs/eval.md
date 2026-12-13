@@ -43,3 +43,80 @@ in `data/cases/` (`v1.jsonl`, `hard.jsonl`, and `unknown.jsonl`) with seed `42`.
 
 - `dev.jsonl`: `80f060e0285483a3a29f296fe0b04742896666d0174952ea49e6b796cb8d5377`
 - `test.jsonl`: `aac53ca96cbf1e98323a3eccf9681a19a8ced0250a2a85721ccdfc81b110846b`
+
+## Development measurements · 2026-12-13
+
+[Full results](../results/dev.md) use the 104 dev tickets. The 55 held-out cases have
+no scores yet. Triage used `claude-haiku-5-5` and grading used `claude-sonnet-5-5`
+with [triage v1](../prompts/triage.v1.md) and [judge v1](../prompts/judge.v1.md).
+The judge batches up to ten cases at a time. Grading cost $0.181614 for RAG
+and $0.181794 for the agent, separate from the inference column.
+
+- **Top-1 / top-3** count hits on any labelled cause among 88 known tickets.
+  A miss includes abstaining on a known case. Multi-cause tickets can receive
+  credit after finding only one cause. Separate labels never enter the prompt.
+- **Precision / recall** measure abstention on the 16 unknown tickets. A failed
+  schema or citation check after one repair counts as a failure, never a successful
+  abstention. The API returns a human-review fallback in that situation.
+- **Retrieval** averages the fraction of true causes covered in the first five
+  distinct runbooks per known case. BM25 and rank fusion with local
+  `nomic-embed-text` tied at 1.000, so BM25 ships. To compare again, pull that
+  model into Ollama and run `uv run python -m payroll_triage.benchmark`.
+  Drain3 0.9.11 templating also left BM25 recall at 1.000, so it was removed.
+- **Grounded** is the share of returned steps supported in full by their cited
+  passage according to the judge. A valid citation alone is insufficient.
+  RAG scored 58/88 and the agent 40/86. The independent agreement check is
+  pending. Both models belong to one family and share potential biases.
+- **USD** counts incremental inference spend. Median and nearest-rank p95 are
+  milliseconds per ticket with eight concurrent hosted requests allowed.
+  Cached counts are chat cache hits. A replay measures local processing time.
+- **Leaks** counts distinct seeded identifiers in outgoing requests to a recording
+  fake provider. It exercises RAG, agent tool history and the judge. The
+  unmasked control goes straight to the fake and never enters a network client.
+- **TF-IDF** uses five deterministic folds by dev row index modulo five. Both
+  vocabulary and classifier exclude the scored fold. Multi-label examples
+  contribute one training row per label. Final scoring fits once on all dev.
+
+### Ablations on dev
+
+| Variant | Top-1 | Top-3 | Abstention precision | Recall | Leaked identifiers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Agent | 94.32% | 97.73% | 100% | 100% | 0 |
+| No ranked retrieval, exact code lookup with checks only | 92.05% | 94.32% | 80% | 100% | — |
+| No tools, single-call RAG | 100% | 100% | 100% | 100% | 0 |
+| No masking, fake only | — | — | — | — | 289 |
+
+Removing ranked search cost 2.27 percentage points of top-1 accuracy. The
+no-tools comparison also changes the prompt and retrieval query. The fake
+control only tests delivery of the identifiers. No diagnostic score is inferred.
+See [error analysis](error-analysis.md).
+
+### Abstention and anomalies
+
+The original model abstention rule scored 100% precision and recall on both
+systems. A 0.8 confidence floor reduced precision to 80% for RAG and 66.7% for
+the agent, with recall still 100%. The [selected threshold](../config/triage.json)
+keeps the original rule. This small, synthetic sample cannot establish calibration.
+
+The optional anomaly tool compares each component with the run median using
+0.67449 × deviation / MAD. It skips groups under five and zero MAD, and flags
+absolute scores above 3.5. Three separate dev probes injected a tenfold salary
+in consecutive runs of the same simulated company. Detection precision and
+recall were both 3/3. The model used the tool on all three probes, yet correctly
+abstained on only 2/3 both before and after. The misclassified month changed.
+These are repeated checks of one failure pattern. The default agent retains
+its original tools and replay scores. See [traces](../results/anomalies.json).
+To repeat the hosted probes run `uv run python -m payroll_triage.anomaly_eval`.
+
+### Reproduction and rating
+
+`make eval-ci` recomputes baselines and replays the model and judge responses
+by request hash. A miss fails closed, and a drop greater than two percentage
+points in a quality metric fails the check. The cache includes only dev calls.
+`make eval SYSTEM=rag PROFILE=hosted` is a separate live run and can spend credit.
+
+For [the blind sample](../results/ratings.csv), mark supported as 1 only when
+the whole step follows from the passage, otherwise 0. Keep the text unchanged.
+The sample uses seed 42 and the first step of 30 RAG answers. Run
+`uv run python -m payroll_triage.agreement` for accuracy and Cohen's kappa.
+Record the comparison before the single authorized final evaluation.

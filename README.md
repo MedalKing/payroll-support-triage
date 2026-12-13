@@ -1,8 +1,76 @@
-# payroll-support-triage
+# Saldovik support triage
 
-LLM support triage assistant for a simulated payroll and invoicing system: RAG, tool calling and evals on synthetic data.
+Match an English or Finnish support ticket to likely faults in a fictional Nordic payroll and invoicing app, with evidence and a cited next check.
 
-All data is synthetic. The payroll and invoicing app, [Saldovik](docs/app.md), and its companies, people and tickets are fictional. Public specs are only paraphrased and linked: see [docs/sources.md](docs/sources.md).
+![A missing payment gets a cited check and a feature request goes to human review](docs/demo.gif)
+
+[Short recording](docs/demo.mp4) · [Dev results](results/dev.md) · [Error analysis](docs/error-analysis.md)
+
+## Try it locally
+
+Install [uv](https://docs.astral.sh/uv/) on Linux or macOS. From the repository root run
+`make demo`, then open [the demo](http://127.0.0.1:8501). Pick an example, choose **rag (recorded)**
+or **agent (recorded)** and run triage. The five examples replay cached dev responses without a
+model or API key. Edit the ticket to try the rules baseline on your own synthetic input.
+
+For the self-contained offline build run these commands. The container accepts no live model
+requests. The API listens only inside the container.
+
+```sh
+docker build -t saldovik-demo .
+docker run --rm -p 127.0.0.1:8501:8501 saldovik-demo
+```
+
+For the API alone, use `make api` and open [OpenAPI](http://127.0.0.1:8000/docs).
+`POST /triage?system=rules` accepts a JSON object with `subject`, `body`, optional
+`language`, `error_messages` and `log_lines`. The other systems are `tfidf`, `rag`
+and `agent`. Use `cached=true` to replay an exact dev ticket. Live model requests
+default to local Ollama. Choosing `TRIAGE_PROFILE=hosted` requires an API key
+and spends credit. The optional anomaly check uses `system=agent&anomalies=true`.
+
+## What the dev set showed
+
+A support ticket can blame payroll when the real problem is a missing bank account.
+The same error code can point to different causes. We compare four ways to rank
+those causes and decide when to ask a person for help.
+
+| System | Top-1 | Top-3 | Abstention precision / recall | Grounded steps |
+| --- | ---: | ---: | ---: | ---: |
+| Error-code rules | 79.5% | 95.5% | 80% / 100% | — |
+| TF-IDF + logistic regression | 40.9% | 53.4% | 32% / 100% | — |
+| Single-call RAG | 100% | 100% | 100% / 100% | 65.9% |
+| Tool-calling agent | 94.3% | 97.7% | 100% / 100% | 46.5% |
+
+Development run on 2026-12-13 with `claude-haiku-5-5` and judge `claude-sonnet-5-5`.
+The [method](docs/eval.md) separates diagnosis from checklist support. Even when
+RAG found a correct cause, the judge often flagged unsupported advice. Use the
+passage link to check each recommendation. Human agreement and the held-out
+evaluation are pending.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Streamlit] --> B[FastAPI]
+  B --> C[Ticket without labels]
+  C --> D[Rules or TF-IDF]
+  C --> E[Single-call RAG]
+  C --> F[Agent with read-only tools]
+  E --> G[BM25 runbooks]
+  F --> G
+  F --> H[Catalogue and simulator]
+  E --> I[Masked model client]
+  F --> I
+  I --> J[Schema and citation checks]
+  D --> K[Triage result]
+  J --> K
+```
+
+All data is synthetic. [Saldovik](docs/app.md), its people and its errors are fictional.
+[Sources](docs/sources.md) lists the public specifications. Synthetic templates,
+small samples and similar model families can inflate scores. The project tests
+triage without executing payroll changes. Pattern masking covers simulator identifiers
+and cannot guarantee removal of arbitrary personal data. Use synthetic tickets only.
 
 ## Development
 
@@ -14,7 +82,8 @@ make test        # pytest
 make lint        # ruff check + format check
 make schema      # export JSON Schemas of the core models to schemas/
 make check-terms # scan the repo for forbidden terms
-make check       # everything CI runs
+make eval-ci     # reproduce dev metrics offline
+make check       # lint, tests and local denylist
 ```
 
 ### Forbidden-terms check
@@ -60,8 +129,8 @@ embeddings, configured in `config/models.yaml`:
   `payroll_triage.prompts`; responses record `prompt_version`.
 - **Guardrails:** all outgoing text (system prompts, messages, tool arguments, tool
   descriptions/schema text, and embedding inputs) passes through a single redaction choke point
-  before disk caching (`out/llm_cache/`) and before calling any provider. The default redactor is
-  an identity function until the PII redactor plugs in; pass `redactor=...` to `LLMClient`. A
+  before disk caching (`out/llm_cache/`) and before calling any provider. The built-in masker always runs,
+  even when an extra redactor is supplied. A
   lock-protected JSONL budget ledger (`out/budget.jsonl`) reserves estimated spend before every
   uncached billed call and enforces both project and per-run USD caps.
 
@@ -96,8 +165,7 @@ uv run python -m sim world --seed 7              # only world.json and identifie
 
 `generate` injects catalogued faults into synthetic runs. Each line of `cases.jsonl` is a `Case`:
 a template ticket, the user-facing error messages, log lines, and the injected cause as ground
-truth. Every cause appears once before any repeats. Tickets are plain templates in English until
-#16 rewrites them.
+truth. Every cause appears once before any repeats. The ticket generator rewrites English templates into English and Finnish.
 
 `world.json` holds synthetic companies, employees, tax cards and three months of payroll runs.
 The same seed gives byte-identical files. `identifiers.json` lists every personal identifier

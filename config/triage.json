@@ -1,0 +1,4 @@
+{
+  "threshold": 0.0,
+  "reason": "Dev abstention precision and recall already reached 1.0. Higher thresholds discarded correct diagnoses."
+}

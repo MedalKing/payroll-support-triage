@@ -19,7 +19,6 @@ import hashlib
 import json
 import math
 import os
-import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -34,8 +33,10 @@ import anthropic
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from payroll_triage.privacy import redact
 from payroll_triage.prompts import RenderedPrompt
 from payroll_triage.schemas import NonEmptyStr
+from payroll_triage.storage import atomic_write
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config" / "models.yaml"
@@ -374,16 +375,8 @@ class DiskCache:
 
     def set(self, namespace: str, key: str, value: Mapping[str, Any]) -> None:
         path = self._path(namespace, key)
-        path.parent.mkdir(parents=True, exist_ok=True)
         data = json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-        fd, tmp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.write(data)
-            os.replace(tmp_name, path)
-        except BaseException:
-            Path(tmp_name).unlink(missing_ok=True)
-            raise
+        atomic_write(path, data)
 
 
 class BudgetLedger:
@@ -462,14 +455,7 @@ class BudgetLedger:
         if not pending:
             self._pending_path.unlink(missing_ok=True)
             return
-        fd, tmp_name = tempfile.mkstemp(dir=self.path.parent, suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.write(json.dumps(pending, sort_keys=True) + "\n")
-            os.replace(tmp_name, self._pending_path)
-        except BaseException:
-            Path(tmp_name).unlink(missing_ok=True)
-            raise
+        atomic_write(self._pending_path, json.dumps(pending, sort_keys=True) + "\n")
 
     def spent_usd(self) -> float:
         with self._locked():
@@ -744,10 +730,6 @@ class OllamaEmbedProvider:
         return _validate_embeddings(data.get("embeddings"), len(texts), url)
 
 
-def _identity_redactor(text: str) -> str:
-    return text
-
-
 def _redact_nested_strings(value: Any, redact: Redactor) -> Any:
     if isinstance(value, str):
         return redact(value)
@@ -829,7 +811,7 @@ class LLMClient:
         profile: str | None = None,
         chat_provider: ChatProvider | None = None,
         embed_provider: EmbedProvider | None = None,
-        redactor: Redactor = _identity_redactor,
+        redactor: Redactor | None = None,
         cache: DiskCache | None = None,
         ledger: BudgetLedger | None = None,
         env: Mapping[str, str] | None = None,
@@ -862,7 +844,7 @@ class LLMClient:
 
     def _redact(self, text: str) -> str:
         """Single choke point for all outgoing text."""
-        return self._redactor(text)
+        return redact(self._redactor(text) if self._redactor else text)
 
     def chat(
         self,
@@ -875,6 +857,7 @@ class LLMClient:
         tools: Sequence[ToolDef] = (),
         tool_choice: Literal["auto", "any", "tool"] = "auto",
         max_tokens: int | None = None,
+        remaining_usd: float | None = None,
     ) -> ChatResponse:
         if tool_choice != "auto":
             raise UnsupportedOptionError(
@@ -938,6 +921,8 @@ class LLMClient:
                 tools=redacted_tools,
             )
             est_cost = rates.cost_usd(est_input, effective_max_tokens)
+            if remaining_usd is not None and est_cost > remaining_usd:
+                raise BudgetExceededError("ticket budget exceeded")
             reservation_id = self.ledger.reserve(est_cost, run_spent_usd=self._run_spent_usd)
 
         try:
