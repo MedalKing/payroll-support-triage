@@ -43,10 +43,9 @@ loads both and checks them against each other.
 ### Knowledge base
 
 `kb/runbooks/RB-<cause>.md` holds one runbook per cause: when it applies, how to check, how to
-fix, and how to prevent or escalate. Currently 20 of 40 causes are covered (`PAY`, `TAX`, `REG`,
-and `BNK-001`/`BNK-002`). Each section is a citable passage with a stable ID such as
-`RB-PAY-003#2`. `payroll_triage.kb` validates front matter and passage headings and rejects
-malformed files.
+fix, and how to prevent or escalate. All 40 causes in `data/catalogue.yaml` are covered. Each
+section is a citable passage with a stable ID such as `RB-PAY-003#2`. `payroll_triage.kb`
+validates front matter and passage headings and rejects malformed files.
 
 ### Simulator
 
