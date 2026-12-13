@@ -10,12 +10,12 @@ error_codes:
 
 ## RB-LED-004#1 When this applies
 
-Posting a payroll journal fails with `SV-LED-1019` showing a small imbalance of one or two cents. An employee's salary is split by percentage across three or more cost centres, and per-line cent rounding leaves the split lines slightly off from the total.
+Posting a payroll journal fails with `SV-LED-1019` showing a small imbalance of one or two cents. An employee's salary is split by percentage across a three-way cost centre split, and per-line cent rounding leaves the split lines slightly off from the total.
 
 ## RB-LED-004#2 Check
 
 1. Open the unposted journal and verify the debit-credit difference is one or two cents.
-2. Check **Employees › Cost centres** for employees in the run who have a multi-way percentage split (for example 33.33% / 33.33% / 33.34%).
+2. Check **Employees › Cost centres** for employees in the run who have a three-way percentage split (for example 33.33% / 33.33% / 33.34%).
 3. In the log, look for `split_parts=3`.
 
 ## RB-LED-004#3 Fix

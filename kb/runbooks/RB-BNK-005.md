@@ -20,9 +20,9 @@ After a timeout while sending a payment batch, the payroll admin sent the batch 
 
 ## RB-BNK-005#3 Fix
 
-1. Once you confirm the original batch was accepted by the bank, reassure the admin that employees are paid only once and nothing needs to be sent again.
-2. Leave the rejected duplicate copy dismissed; do not create a new batch with a fresh message ID while the original is accepted or processing.
+1. Once you confirm the bank accepted the original batch for processing, reassure the admin that employees will not be paid twice and nothing needs to be sent again.
+2. Leave the rejected duplicate copy dismissed; do not resend or create a new batch with a fresh message ID while the original is accepted, processing, or still in an unknown state.
 
 ## RB-BNK-005#4 Prevent or escalate
 
-After a send timeout, wait a few minutes and check the batch status with the bank before resending. If the original batch never appears at the bank, escalate to Saldovik engineering with the message ID and timestamp.
+After a send timeout, wait a few minutes and verify the original batch status with the bank before taking any action. If the original batch's status remains unknown or it never appears at the bank, escalate to Saldovik engineering with the message ID and timestamp before retrying.

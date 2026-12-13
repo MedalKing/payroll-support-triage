@@ -20,8 +20,8 @@ A substitute who could approve payroll recently can no longer approve and gets `
 
 ## RB-ACL-005#3 Fix
 
-1. Have the company admin extend the substitute's approval delegation end date in **Settings › Users & roles › Substitutions** (or have the returning approver approve the run).
-2. Ask the substitute to refresh and approve the pay run.
+1. If the usual approver is still away, have the company admin extend the substitute's approval delegation end date in **Settings › Users & roles › Substitutions**, then have the substitute refresh and approve the pay run.
+2. If the usual approver has returned, have them approve the pay run directly instead of extending the delegation.
 
 ## RB-ACL-005#4 Prevent or escalate
 

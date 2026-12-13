@@ -20,9 +20,9 @@ Invoices from a long-time supplier are suddenly held with `SV-EIN-1022` even tho
 
 ## RB-EIN-003#3 Fix
 
-1. Confirm the merger and new business ID (and whether the supplier's bank account also changed) from official merger notice or the public company register.
-2. Create a new supplier record for the post-merger legal entity (or update the record according to the customer's accounting policy, keeping historical invoices tied to the old entity).
-3. Reprocess the held invoice so it enters the approval workflow.
+1. Confirm the merger and new business ID against the public company register or official merger notice.
+2. If the supplier's bank account also changed, verify the new banking details independently through an established supplier contact before updating payment information.
+3. Create a new supplier record for the post-merger legal entity (or update the record according to the customer's accounting policy, keeping historical invoices tied to the old entity), then reprocess the held invoice so it enters the approval workflow.
 
 ## RB-EIN-003#4 Prevent or escalate
 

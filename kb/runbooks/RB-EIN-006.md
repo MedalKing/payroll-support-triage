@@ -15,12 +15,12 @@ An invoice from one supplier is stuck in the shared inbox with `SV-EIN-1016`. Th
 ## RB-EIN-006#2 Check
 
 1. Open **Invoices › Shared inbox** and check the buyer reference field on the held invoice: it is empty.
-2. Check the invoice details (delivery address, contact name or order number) to identify which group company it belongs to.
+2. Verify which group company owns the invoice against an authoritative purchase order, contract or buyer record—do not guess from ambiguous clues alone.
 3. In the log, look for `buyer_ref=null`.
 
 ## RB-EIN-006#3 Fix
 
-1. Route the invoice manually to the correct group company so it enters that company's approval list.
+1. Once ownership is confirmed against an authoritative record, route the invoice manually to that group company; if ownership remains unclear, keep the invoice on hold and ask the supplier or internal buyer to confirm before routing.
 2. Contact the supplier and provide the required buyer reference format for future invoices.
 
 ## RB-EIN-006#4 Prevent or escalate

@@ -20,8 +20,8 @@ A new employee was not paid on pay day, the payment batch has one fewer payment 
 
 ## RB-BNK-003#3 Fix
 
-1. Obtain the employee's bank account details and enter them in **Employees › Bank account**.
-2. Create a separate payment for the employee's net pay from the approved run.
+1. Have the authorised payroll admin collect and verify the employee's bank account through an approved secure channel and enter it in **Employees › Bank account**.
+2. Confirm no manual or out-of-band payment has already been issued for the employee, then create a separate payment for their net pay from the approved run.
 
 ## RB-BNK-003#4 Prevent or escalate
 

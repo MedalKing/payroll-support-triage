@@ -10,7 +10,7 @@ error_codes:
 
 ## RB-EIN-004#1 When this applies
 
-Suppliers report that their e-invoices are bounced or undelivered, no new invoices have arrived for several days, and the operator returns `SV-EIN-3004`. The company changed its e-invoice receiving address, but the new address is not active with the e-invoice operator.
+Suppliers report that their e-invoices are bounced or undelivered, no new invoices have arrived for several days, and Saldovik reports the operator refusal with `SV-EIN-3004`. The company changed its e-invoice receiving address, but the new address is not active with the e-invoice operator.
 
 ## RB-EIN-004#2 Check
 
