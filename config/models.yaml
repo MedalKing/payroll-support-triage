@@ -1,0 +1,81 @@
+# Model and budget configuration.
+# See docs/decisions/0005-claude-as-hosted-model.md and 0006-model-per-task.md.
+# Keys are never stored here; only environment variable names (api_key_env) are allowed.
+# Override the local Ollama address with the OLLAMA_BASE_URL environment variable.
+
+default_profile: local
+
+# Project budget is €25 (decisions 0001/0005). Using a conservative 1.08 USD/EUR ceiling gives
+# $27.00 total across all hosted runs, matching the Anthropic Console workspace limit.
+# per_run_cap_usd stops any single run before it can exhaust the project budget.
+budget:
+  cap_usd: 27.0
+  per_run_cap_usd: 5.0
+  ledger_path: out/budget.jsonl
+
+cache_dir: out/llm_cache
+
+embeddings:
+  provider: ollama
+  model: nomic-embed-text
+  base_url: http://localhost:11434
+  base_url_env: OLLAMA_BASE_URL
+
+# USD per 1,000,000 tokens (hosted models only; local Ollama models are unbilled).
+pricing_per_million:
+  claude-sonnet-5-5:
+    input: 3.0
+    output: 15.0
+  claude-haiku-5-5:
+    input: 0.10
+    output: 0.50
+
+profiles:
+  local:
+    generate:
+      provider: ollama
+      model: qwen3:32b
+      base_url: http://localhost:11434
+      base_url_env: OLLAMA_BASE_URL
+      effort: medium
+      max_tokens: 1024
+      billed: false
+    triage:
+      provider: ollama
+      model: qwen3:32b
+      base_url: http://localhost:11434
+      base_url_env: OLLAMA_BASE_URL
+      effort: medium
+      max_tokens: 1024
+      billed: false
+    judge:
+      provider: ollama
+      model: qwen3:32b
+      base_url: http://localhost:11434
+      base_url_env: OLLAMA_BASE_URL
+      effort: medium
+      max_tokens: 1024
+      billed: false
+
+  hosted:
+    generate:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      api_key_env: ANTHROPIC_API_KEY
+      effort: high
+      max_tokens: 1024
+      billed: true
+    triage:
+      provider: anthropic
+      model: claude-haiku-5-5
+      api_key_env: ANTHROPIC_API_KEY
+      effort: medium
+      max_tokens: 1024
+      billed: true
+    judge:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      api_key_env: ANTHROPIC_API_KEY
+      effort: high
+      max_tokens: 1024
+      billed: true
