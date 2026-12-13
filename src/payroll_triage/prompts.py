@@ -7,16 +7,20 @@ the exact prompt version that produced it.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from string import Formatter
+from typing import Annotated
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from payroll_triage.schemas import NonEmptyStr
 
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
+_PROMPT_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+PromptName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_-]*$")]
 
 
 class PromptError(ValueError):
@@ -26,7 +30,7 @@ class PromptError(ValueError):
 class _PromptFrontMatter(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    name: NonEmptyStr
+    name: PromptName
     version: int = Field(ge=1)
     description: NonEmptyStr | None = None
 
@@ -60,10 +64,22 @@ class PromptTemplate:
     @property
     def variables(self) -> frozenset[str]:
         fields = set()
-        for _, field_name, _, _ in Formatter().parse(self.template):
+        try:
+            parsed = list(Formatter().parse(self.template))
+        except ValueError as err:
+            raise PromptError(f"{self.version_id}: malformed format string: {err}") from err
+        for _, field_name, format_spec, conversion in parsed:
             if field_name is not None:
                 if not field_name.isidentifier():
                     raise PromptError(f"{self.version_id}: unsupported placeholder {field_name!r}")
+                if format_spec:
+                    raise PromptError(
+                        f"{self.version_id}: format specifiers are not allowed on {field_name!r}"
+                    )
+                if conversion:
+                    raise PromptError(
+                        f"{self.version_id}: conversions are not allowed on {field_name!r}"
+                    )
                 fields.add(field_name)
         return frozenset(fields)
 
@@ -79,10 +95,14 @@ class PromptTemplate:
             if extra:
                 parts.append(f"unexpected {extra}")
             raise PromptError(f"{self.version_id}: {', '.join(parts)}")
+        try:
+            text = self.template.format(**kwargs)
+        except (KeyError, ValueError, IndexError) as err:
+            raise PromptError(f"{self.version_id}: failed to render prompt: {err}") from err
         return RenderedPrompt(
             name=self.name,
             version=self.version,
-            text=self.template.format(**kwargs),
+            text=text,
         )
 
 
@@ -119,6 +139,10 @@ def parse_prompt(path: Path) -> PromptTemplate:
 
 def load_prompt(name: str, version: int, prompts_dir: Path = PROMPTS_DIR) -> PromptTemplate:
     """Load ``prompts/<name>.v<version>.md``."""
+    if not _PROMPT_NAME_RE.match(name):
+        raise PromptError(f"invalid prompt name: {name!r}")
+    if version < 1:
+        raise PromptError(f"invalid prompt version: {version!r}")
     path = prompts_dir / f"{name}.v{version}.md"
     if not path.is_file():
         raise PromptError(f"prompt file not found: {path.name}")

@@ -5,8 +5,12 @@
 
 default_profile: local
 
+# Project budget is €25 (decisions 0001/0005). Using a conservative 1.08 USD/EUR ceiling gives
+# $27.00 total across all hosted runs, matching the Anthropic Console workspace limit.
+# per_run_cap_usd stops any single run before it can exhaust the project budget.
 budget:
   cap_usd: 27.0
+  per_run_cap_usd: 5.0
   ledger_path: out/budget.jsonl
 
 cache_dir: out/llm_cache

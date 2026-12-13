@@ -58,9 +58,12 @@ embeddings, configured in `config/models.yaml`:
 - **Credentials:** API keys are read only from environment variables (`ANTHROPIC_API_KEY`).
 - **Prompts:** versioned files under `prompts/<name>.v<version>.md` loaded via
   `payroll_triage.prompts`; responses record `prompt_version`.
-- **Guardrails:** all outgoing text passes through a single redaction choke point before
-  disk caching (`out/llm_cache/`) and before calling any provider; a JSONL budget ledger
-  (`out/budget.jsonl`) enforces the hard USD cap before every uncached billed call.
+- **Guardrails:** all outgoing text (system prompts, messages, tool arguments, tool
+  descriptions/schema text, and embedding inputs) passes through a single redaction choke point
+  before disk caching (`out/llm_cache/`) and before calling any provider. The default redactor is
+  an identity function until the PII redactor plugs in; pass `redactor=...` to `LLMClient`. A
+  lock-protected JSONL budget ledger (`out/budget.jsonl`) reserves estimated spend before every
+  uncached billed call and enforces both project and per-run USD caps.
 
 ### Simulator
 
