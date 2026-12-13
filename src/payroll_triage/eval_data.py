@@ -17,7 +17,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from payroll_triage.schemas import Case, Language, NonEmptyStr
 from payroll_triage.tickets import (
@@ -190,14 +190,11 @@ def _stratified_split(
                 any("WARN" in line or "ERROR" in line for line in ec.case.log_lines),
             )
         )
-        # Pick evenly spaced indices into test
+        if len(pool) < take_test:
+            raise EvalDataError(f"Need at least {take_test} unknown cases in {lang}")
+        # With step >= 1 the evenly spaced indices are distinct and in bounds.
         step = len(pool) / take_test
-        test_indices = {round(i * step) % len(pool) for i in range(take_test)}
-        while len(test_indices) < take_test:
-            for idx in range(len(pool)):
-                if idx not in test_indices:
-                    test_indices.add(idx)
-                    break
+        test_indices = {round(i * step) for i in range(take_test)}
         for idx, ec in enumerate(pool):
             (test if idx in test_indices else dev).append(ec)
 
@@ -278,7 +275,20 @@ def load_eval_manifest(eval_dir: Path = DEFAULT_EVAL_DIR) -> EvalManifest:
     manifest_path = eval_dir / "MANIFEST"
     if not manifest_path.is_file():
         raise EvalDataError(f"eval manifest not found: {manifest_path}")
-    return EvalManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+    try:
+        manifest = EvalManifest.model_validate_json(manifest_path.read_bytes())
+    except ValidationError as err:
+        raise EvalDataError(f"Invalid eval manifest: {manifest_path}") from err
+    if manifest.version != EVAL_VERSION or set(manifest.splits) != {"dev", "test"}:
+        raise EvalDataError(f"Expected {EVAL_VERSION} with dev and test splits")
+    for name, stats in manifest.splits.items():
+        if stats.file != f"{name}.jsonl":
+            raise EvalDataError(f"Unexpected filename for {name} split")
+    if manifest.splits["dev"].sha256 == manifest.splits["test"].sha256:
+        raise EvalDataError("Dev and test hashes must differ")
+    if manifest.total_count != sum(stats.count for stats in manifest.splits.values()):
+        raise EvalDataError("Incorrect total count in eval manifest")
+    return manifest
 
 
 def load_eval_split(
@@ -291,7 +301,7 @@ def load_eval_split(
 
     Loading ``test`` without ``final=True`` raises :class:`TestSplitAccessError`.
     """
-    if split == "test" and not final:
+    if split == "test" and final is not True:
         raise TestSplitAccessError(
             "Refusing to load the held-out test split without --final (final=True). "
             "Use the dev split for day-to-day development."
@@ -299,6 +309,8 @@ def load_eval_split(
     manifest = load_eval_manifest(eval_dir)
     stats = manifest.splits[split]
     path = eval_dir / stats.file
+    if path.is_symlink():
+        raise EvalDataError(f"Refusing symlink for {split} split")
     if not path.is_file():
         raise EvalDataError(f"eval split file not found: {path}")
     raw = path.read_bytes()
@@ -307,11 +319,10 @@ def load_eval_split(
         raise EvalDataError(
             f"{path.name} hash mismatch: expected {stats.sha256}, got {actual_hash}"
         )
-    return [
-        EvalCase.model_validate_json(line)
-        for line in raw.decode("utf-8").splitlines()
-        if line.strip()
-    ]
+    items = [EvalCase.model_validate_json(line) for line in raw.splitlines() if line.strip()]
+    if _stats_for(path.name, items, actual_hash) != stats:
+        raise EvalDataError(f"Incorrect manifest statistics for {split}")
+    return items
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -324,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--out", type=Path, default=DEFAULT_EVAL_DIR)
     b.add_argument("--force", action="store_true")
 
-    ld = sub.add_parser("load", help="verify and inspect an eval split")
+    ld = sub.add_parser("load", allow_abbrev=False, help="verify and inspect an eval split")
     ld.add_argument("--split", choices=("dev", "test"), default="dev")
     ld.add_argument("--final", action="store_true", help="required to load the held-out test split")
     ld.add_argument("--eval-dir", type=Path, default=DEFAULT_EVAL_DIR)
@@ -342,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "load":
         try:
             items = load_eval_split(args.split, final=args.final, eval_dir=args.eval_dir)
-        except TestSplitAccessError as err:
+        except EvalDataError as err:
             print(f"ERROR: {err}", file=sys.stderr)
             return 2
         print(f"Loaded {len(items)} cases from {args.split} ({args.eval_dir})")

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import shutil
 from collections import Counter
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from payroll_triage.eval_data import (
     load_eval_split,
     main,
 )
+from payroll_triage.tickets import DEFAULT_CASES_DIR
 
 # Pinned SHA-256 of the frozen held-out test split (eval-v1).
 # Never change this without creating a new versioned eval set (e.g. eval-v2).
@@ -79,6 +81,8 @@ def test_tampered_split_and_overwrite_guard(tmp_path: Path) -> None:
     out = tmp_path / "eval_copy"
     manifest = build_eval_split(seed=42, out_dir=out)
     assert manifest.splits["test"].sha256 == FROZEN_TEST_SHA256
+    for filename in ("MANIFEST", "dev.jsonl", "test.jsonl"):
+        assert (out / filename).read_bytes() == (DEFAULT_EVAL_DIR / filename).read_bytes()
 
     # Overwrite refused without --force
     with pytest.raises(EvalDataError, match="already exists"):
@@ -89,3 +93,26 @@ def test_tampered_split_and_overwrite_guard(tmp_path: Path) -> None:
     dev_path.write_text(dev_path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
     with pytest.raises(EvalDataError, match="hash mismatch"):
         load_eval_split("dev", eval_dir=out)
+
+
+def test_final_requires_explicit_flag() -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["load", "--split", "test", "--f"])
+    assert exc.value.code == 2
+
+
+def test_manifest_cannot_redirect_dev_to_test(tmp_path: Path) -> None:
+    manifest = load_eval_manifest()
+    manifest.splits["dev"] = manifest.splits["test"]
+    (tmp_path / "MANIFEST").write_text(manifest.model_dump_json())
+    with pytest.raises(EvalDataError, match="filename"):
+        load_eval_split("dev", eval_dir=tmp_path)
+
+
+def test_build_rejects_insufficient_unknown_pool(tmp_path: Path) -> None:
+    for name in ("v1.jsonl", "hard.jsonl"):
+        shutil.copyfile(DEFAULT_CASES_DIR / name, tmp_path / name)
+    (tmp_path / "unknown.jsonl").write_text("")
+    with pytest.raises(EvalDataError, match="unknown cases"):
+        build_eval_split(cases_dir=tmp_path, out_dir=tmp_path)
+    assert not (tmp_path / "MANIFEST").exists()
