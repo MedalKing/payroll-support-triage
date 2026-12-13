@@ -67,11 +67,18 @@ embeddings, configured in `config/models.yaml`:
 
 ### Frozen tickets
 
-`data/cases/v1.jsonl` holds 120 frozen support tickets (3 per cause across all 40 causes: 80
-English, 40 Finnish; 60 `clear`, 60 `vague`), paraphrased once from simulator faults using
-`claude-sonnet-5-5` via `python -m payroll_triage.tickets`. Each record carries its seed, model,
-and prompt version, and `data/cases/MANIFEST.json` locks the file's SHA-256 hash. The generator
-refuses to overwrite existing frozen files unless `--force` is passed.
+`data/cases/` holds 159 support cases ready for the eval split:
+
+- `v1.jsonl`: 120 frozen support tickets (3 per cause across all 40 causes: 80 English, 40
+  Finnish; 60 `clear`, 60 `vague`), paraphrased once from simulator faults using
+  `claude-sonnet-5-5` via `python -m payroll_triage.tickets`. Each record carries its seed, model,
+  and prompt version, and `MANIFEST.json` locks the file's SHA-256 hash. The generator refuses to
+  overwrite existing frozen files unless `--force` is passed.
+- `hard.jsonl`: 15 hand-crafted hard cases (10 EN, 5 FI: 5 misleading module, 5 multi-cause,
+  5 red-herring logs), each with a one-line `difficulty_note`.
+- `unknown.jsonl`: 24 hand-crafted unknown/out-of-scope cases (16 EN, 8 FI, `unknown=True`,
+  15.1% of the full 159-case set, including cases with non-catalogued WARN/ERROR logs) to test
+  abstention.
 
 ### Simulator
 

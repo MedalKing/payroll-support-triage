@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from payroll_triage.catalogue import Catalogue, load_catalogue
 from payroll_triage.llm import LLMClient, load_models_config
@@ -37,6 +37,14 @@ USER_PROMPT_NAME = "ticket_rewrite"
 USER_PROMPT_VERSION = 1
 
 TicketQuality = Literal["clear", "vague"]
+HardCategory = Literal[
+    "misleading_module",
+    "multi_cause",
+    "red_herring",
+    "out_of_scope",
+    "uncatalogued",
+    "insufficient_info",
+]
 
 _CAUSE_ID_RE = re.compile(r"\b(?:PAY|TAX|REG|BNK|EIN|LED|ACL)-\d{3}\b", re.IGNORECASE)
 _JSON_FENCE_RE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.S)
@@ -66,6 +74,33 @@ class TicketRecord(_Strict):
     seed: int
     model: NonEmptyStr
     prompt_version: NonEmptyStr
+
+
+_HARD_CATEGORIES = frozenset({"misleading_module", "multi_cause", "red_herring"})
+_UNKNOWN_CATEGORIES = frozenset({"out_of_scope", "uncatalogued", "insufficient_info"})
+
+
+class HandWrittenRecord(_Strict):
+    """One hand-crafted hard or unknown/out-of-scope case (#17, #18)."""
+
+    case: Case
+    quality: TicketQuality
+    category: HardCategory
+    difficulty_note: NonEmptyStr
+
+    @model_validator(mode="after")
+    def _category_matches_case(self) -> HandWrittenRecord:
+        if self.category in _UNKNOWN_CATEGORIES:
+            if not self.case.unknown:
+                raise ValueError(f"category {self.category!r} requires case.unknown=True")
+        elif self.category in _HARD_CATEGORIES:
+            if self.case.unknown:
+                raise ValueError(f"category {self.category!r} requires case.unknown=False")
+            if self.category == "multi_cause" and len(self.case.cause_ids) < 2:
+                raise ValueError("category 'multi_cause' requires at least 2 cause_ids")
+            if self.category != "multi_cause" and len(self.case.cause_ids) != 1:
+                raise ValueError(f"category {self.category!r} requires exactly 1 cause_id")
+        return self
 
 
 class TicketManifest(_Strict):
@@ -310,6 +345,43 @@ def load_tickets(path: Path = DEFAULT_CASES_DIR / "v1.jsonl") -> list[TicketReco
 
 def load_manifest(path: Path = DEFAULT_CASES_DIR / "MANIFEST.json") -> TicketManifest:
     return TicketManifest.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def load_handwritten(path: Path) -> list[HandWrittenRecord]:
+    """Load and validate hand-crafted cases from a JSONL file."""
+    return [
+        HandWrittenRecord.model_validate_json(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
+def load_hard_cases(path: Path = DEFAULT_CASES_DIR / "hard.jsonl") -> list[HandWrittenRecord]:
+    records = load_handwritten(path)
+    for rec in records:
+        if rec.case.unknown:
+            raise TicketGenerationError(
+                f"{path.name}: {rec.case.id} has unknown=True in hard cases file"
+            )
+    return records
+
+
+def load_unknown_cases(path: Path = DEFAULT_CASES_DIR / "unknown.jsonl") -> list[HandWrittenRecord]:
+    records = load_handwritten(path)
+    for rec in records:
+        if not rec.case.unknown:
+            raise TicketGenerationError(
+                f"{path.name}: {rec.case.id} has unknown=False in unknown cases file"
+            )
+    return records
+
+
+def load_all_cases(cases_dir: Path = DEFAULT_CASES_DIR) -> list[Case]:
+    """Load all cases (generated + hard + unknown) as validated ``Case`` objects."""
+    generated = [r.case for r in load_tickets(cases_dir / "v1.jsonl")]
+    hard = [r.case for r in load_hard_cases(cases_dir / "hard.jsonl")]
+    unknown = [r.case for r in load_unknown_cases(cases_dir / "unknown.jsonl")]
+    return generated + hard + unknown
 
 
 def main(argv: list[str] | None = None) -> int:
