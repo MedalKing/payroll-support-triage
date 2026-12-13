@@ -47,6 +47,21 @@ fix, and how to prevent or escalate. All 40 causes in `data/catalogue.yaml` are 
 section is a citable passage with a stable ID such as `RB-PAY-003#2`. `payroll_triage.kb`
 validates front matter and passage headings and rejects malformed files.
 
+### Model client
+
+`payroll_triage.llm` provides one interface (`LLMClient`) for chat (with tool calling) and
+embeddings, configured in `config/models.yaml`:
+
+- **Providers:** one Anthropic SDK adapter covers both hosted Claude models (`hosted` profile)
+  and local Ollama models (`local` profile); embeddings use Ollama's `/api/embed` endpoint.
+  Set `OLLAMA_BASE_URL` to override the default `http://localhost:11434`.
+- **Credentials:** API keys are read only from environment variables (`ANTHROPIC_API_KEY`).
+- **Prompts:** versioned files under `prompts/<name>.v<version>.md` loaded via
+  `payroll_triage.prompts`; responses record `prompt_version`.
+- **Guardrails:** all outgoing text passes through a single redaction choke point before
+  disk caching (`out/llm_cache/`) and before calling any provider; a JSONL budget ledger
+  (`out/budget.jsonl`) enforces the hard USD cap before every uncached billed call.
+
 ### Simulator
 
 ```sh
