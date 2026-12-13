@@ -25,16 +25,23 @@ choices = {c.subject: Ticket.from_case(c) for c in samples}
 choices["Paste a new ticket"] = None
 selection = st.selectbox("Example", list(choices))
 ticket = choices[selection]
-systems = ["rules"] if os.getenv("TRIAGE_OFFLINE") == "1" else ["rules", "tfidf", "rag", "agent"]
-system = st.radio("System", systems, horizontal=True)
 text = st.text_area(
     "Ticket and diagnostic details", ticket.text() if ticket else "", key=selection, height=140
 )
+unchanged = bool(ticket and text == ticket.text())
+systems = ["rules"]
+if unchanged:
+    systems = ["rag (recorded)", "agent (recorded)", "rules"]
+if os.getenv("TRIAGE_OFFLINE") != "1":
+    systems.extend(["tfidf", "rag", "agent"])
+choice = st.radio("System", systems, horizontal=True)
+system = choice.split()[0]
+cached = "recorded" in choice
 if st.button("Run triage", type="primary", disabled=not text.strip()):
-    if not ticket or text != ticket.text():
+    if not unchanged:
         ticket = Ticket(subject=selection, body=text)
     req = urllib.request.Request(
-        f"http://127.0.0.1:8000/triage?system={system}",
+        f"http://127.0.0.1:8000/triage?system={system}&cached={cached}",
         data=ticket.model_dump_json().encode(),
         headers={"Content-Type": "application/json"},
     )
@@ -54,10 +61,11 @@ if st.button("Run triage", type="primary", disabled=not text.strip()):
             st.text(evidence)
     for step in result["steps"]:
         st.markdown("**Next check**")
-        st.text(step["text"])
+        st.text(step["text"]) if system in ("rag", "agent") else st.markdown(step["text"])
         ref = step["citation"]
         rb, num = ref.split("#")
         p = books()[rb].passages[int(num) - 1]
         st.markdown(f"[Read {ref}](#{rb}-{num})")
-        st.subheader(p.heading, anchor=f"{rb}-{num}")
-        st.markdown(p.text)
+        with st.expander("Source passage", expanded=True):
+            st.subheader(p.heading, anchor=f"{rb}-{num}")
+            st.markdown(p.text)

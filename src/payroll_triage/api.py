@@ -1,4 +1,4 @@
-"""Local triage endpoint. Demo mode is offline and rules-only."""
+"""Local triage endpoint. Demo mode is offline."""
 
 import os
 from functools import cache
@@ -6,6 +6,7 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 
+from payroll_triage.evaluation import replay_client
 from payroll_triage.llm import LLMClient, LlmError
 from payroll_triage.reasoning import Trace, diagnose
 from payroll_triage.retrieval import Index
@@ -15,6 +16,7 @@ from payroll_triage.systems import Ticket, rules, train
 app = FastAPI(title="Saldovik support triage")
 classifier = cache(train)
 index = cache(Index)
+replay = cache(replay_client)
 
 
 def model_client():
@@ -26,11 +28,17 @@ def triage(
     ticket: Ticket,
     system: Literal["rules", "tfidf", "rag", "agent"] = "rules",
     anomalies: bool = False,
+    cached: bool = False,
 ) -> TriageResult:
     if system == "rules":
         return rules(ticket)
+    if cached and system in ("rag", "agent"):
+        try:
+            return diagnose(ticket, index(), replay(), Trace(), agent=system == "agent")
+        except RuntimeError as err:
+            raise HTTPException(422, "Replay requires an unchanged example.") from err
     if os.getenv("TRIAGE_OFFLINE") == "1":
-        raise HTTPException(403, "Only the offline rules demo is enabled.")
+        raise HTTPException(403, "Live models are disabled.")
     if system == "tfidf":
         return classifier()(ticket)
     try:

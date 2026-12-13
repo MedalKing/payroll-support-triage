@@ -7,7 +7,9 @@ RUN uv sync --locked --no-dev
 COPY --chown=10001 data/catalogue.yaml data/error_codes.yaml data/
 COPY --chown=10001 data/eval/v1/MANIFEST data/eval/v1/dev.jsonl data/eval/v1/
 COPY --chown=10001 kb kb
-COPY config/triage.json config/
+COPY config config
+COPY results/responses.json results/
+COPY prompts prompts
 ENV TRIAGE_OFFLINE=1 DEMO_HOST=0.0.0.0 HOME=/tmp
 USER 10001
 EXPOSE 8501

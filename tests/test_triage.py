@@ -41,7 +41,7 @@ def test_redaction(value):
 
 def test_no_leaks():
     assert audit(load_eval_split("dev")) == 0
-    assert audit(load_eval_split("dev"),raw_control=True)==289
+    assert audit(load_eval_split("dev"), raw_control=True) == 289
 
 
 def test_dev_only(monkeypatch, ticket):
@@ -153,6 +153,16 @@ def test_api(ticket, monkeypatch, tmp_path):
     assert client.post("/triage", json={}).status_code == 422
     monkeypatch.setenv("TRIAGE_OFFLINE", "1")
     assert client.post("/triage?system=agent", json=ticket.model_dump()).status_code == 403
+
+    assert (
+        client.post("/triage?system=agent&cached=true", json=ticket.model_dump()).status_code == 200
+    )
+    assert (
+        client.post(
+            "/triage?system=rag&cached=true", json={**ticket.model_dump(), "body": "uncached"}
+        ).status_code
+        == 422
+    )
 
 
 def test_agreement():
