@@ -1,0 +1,16 @@
+{
+  "file": "v1.jsonl",
+  "count": 120,
+  "seed": 7,
+  "model": "claude-sonnet-5-5",
+  "prompt_version": "ticket_rewrite_system@v1+ticket_rewrite@v1",
+  "sha256": "e82ec5510642d785d90da1e004457ca79f20e7f72ce7aaa03a19ebab8019add8",
+  "by_language": {
+    "en": 80,
+    "fi": 40
+  },
+  "by_quality": {
+    "clear": 60,
+    "vague": 60
+  }
+}

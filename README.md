@@ -65,6 +65,14 @@ embeddings, configured in `config/models.yaml`:
   lock-protected JSONL budget ledger (`out/budget.jsonl`) reserves estimated spend before every
   uncached billed call and enforces both project and per-run USD caps.
 
+### Frozen tickets
+
+`data/cases/v1.jsonl` holds 120 frozen support tickets (3 per cause across all 40 causes: 80
+English, 40 Finnish; 60 `clear`, 60 `vague`), paraphrased once from simulator faults using
+`claude-sonnet-5-5` via `python -m payroll_triage.tickets`. Each record carries its seed, model,
+and prompt version, and `data/cases/MANIFEST.json` locks the file's SHA-256 hash. The generator
+refuses to overwrite existing frozen files unless `--force` is passed.
+
 ### Simulator
 
 ```sh
