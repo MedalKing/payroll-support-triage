@@ -81,9 +81,8 @@ def execute(call, index, ticket, *, simulator=None, anomalies=False):
             )
         if isinstance(args, Search):
             return search(index, redact(args.query))
-        if args.run_id not in " ".join(ticket.log_lines).split() and (
-            "run=" + args.run_id not in " ".join(ticket.log_lines).split()
-        ):
+        fields = set(" ".join(ticket.log_lines).split())
+        if {args.run_id, "run=" + args.run_id}.isdisjoint(fields):
             return None
         run = get_run_context(args.run_id, simulator or world())["run"]
         if is_anomaly:

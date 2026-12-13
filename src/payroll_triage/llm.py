@@ -730,10 +730,6 @@ class OllamaEmbedProvider:
         return _validate_embeddings(data.get("embeddings"), len(texts), url)
 
 
-def _identity_redactor(text: str) -> str:
-    return text
-
-
 def _redact_nested_strings(value: Any, redact: Redactor) -> Any:
     if isinstance(value, str):
         return redact(value)
@@ -815,7 +811,7 @@ class LLMClient:
         profile: str | None = None,
         chat_provider: ChatProvider | None = None,
         embed_provider: EmbedProvider | None = None,
-        redactor: Redactor = _identity_redactor,
+        redactor: Redactor | None = None,
         cache: DiskCache | None = None,
         ledger: BudgetLedger | None = None,
         env: Mapping[str, str] | None = None,
@@ -848,7 +844,7 @@ class LLMClient:
 
     def _redact(self, text: str) -> str:
         """Single choke point for all outgoing text."""
-        return redact(self._redactor(text))
+        return redact(self._redactor(text) if self._redactor else text)
 
     def chat(
         self,
