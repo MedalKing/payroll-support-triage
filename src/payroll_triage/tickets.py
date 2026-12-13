@@ -37,6 +37,14 @@ USER_PROMPT_NAME = "ticket_rewrite"
 USER_PROMPT_VERSION = 1
 
 TicketQuality = Literal["clear", "vague"]
+HardCategory = Literal[
+    "misleading_module",
+    "multi_cause",
+    "red_herring",
+    "out_of_scope",
+    "uncatalogued",
+    "insufficient_info",
+]
 
 _CAUSE_ID_RE = re.compile(r"\b(?:PAY|TAX|REG|BNK|EIN|LED|ACL)-\d{3}\b", re.IGNORECASE)
 _JSON_FENCE_RE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.S)
@@ -66,6 +74,15 @@ class TicketRecord(_Strict):
     seed: int
     model: NonEmptyStr
     prompt_version: NonEmptyStr
+
+
+class HandWrittenRecord(_Strict):
+    """One hand-crafted hard or unknown/out-of-scope case (#17, #18)."""
+
+    case: Case
+    quality: TicketQuality
+    category: HardCategory
+    difficulty_note: NonEmptyStr
 
 
 class TicketManifest(_Strict):
@@ -310,6 +327,31 @@ def load_tickets(path: Path = DEFAULT_CASES_DIR / "v1.jsonl") -> list[TicketReco
 
 def load_manifest(path: Path = DEFAULT_CASES_DIR / "MANIFEST.json") -> TicketManifest:
     return TicketManifest.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def load_handwritten(path: Path) -> list[HandWrittenRecord]:
+    """Load and validate hand-crafted cases from a JSONL file."""
+    return [
+        HandWrittenRecord.model_validate_json(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
+def load_hard_cases(path: Path = DEFAULT_CASES_DIR / "hard.jsonl") -> list[HandWrittenRecord]:
+    return load_handwritten(path)
+
+
+def load_unknown_cases(path: Path = DEFAULT_CASES_DIR / "unknown.jsonl") -> list[HandWrittenRecord]:
+    return load_handwritten(path)
+
+
+def load_all_cases(cases_dir: Path = DEFAULT_CASES_DIR) -> list[Case]:
+    """Load all cases (generated + hard + unknown) as validated ``Case`` objects."""
+    generated = [r.case for r in load_tickets(cases_dir / "v1.jsonl")]
+    hard = [r.case for r in load_hard_cases(cases_dir / "hard.jsonl")]
+    unknown = [r.case for r in load_unknown_cases(cases_dir / "unknown.jsonl")]
+    return generated + hard + unknown
 
 
 def main(argv: list[str] | None = None) -> int:
