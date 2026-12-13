@@ -19,7 +19,6 @@ import hashlib
 import json
 import math
 import os
-import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -37,6 +36,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from payroll_triage.privacy import redact
 from payroll_triage.prompts import RenderedPrompt
 from payroll_triage.schemas import NonEmptyStr
+from payroll_triage.storage import atomic_write
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config" / "models.yaml"
@@ -375,16 +375,8 @@ class DiskCache:
 
     def set(self, namespace: str, key: str, value: Mapping[str, Any]) -> None:
         path = self._path(namespace, key)
-        path.parent.mkdir(parents=True, exist_ok=True)
         data = json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-        fd, tmp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.write(data)
-            os.replace(tmp_name, path)
-        except BaseException:
-            Path(tmp_name).unlink(missing_ok=True)
-            raise
+        atomic_write(path, data)
 
 
 class BudgetLedger:
@@ -463,14 +455,7 @@ class BudgetLedger:
         if not pending:
             self._pending_path.unlink(missing_ok=True)
             return
-        fd, tmp_name = tempfile.mkstemp(dir=self.path.parent, suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.write(json.dumps(pending, sort_keys=True) + "\n")
-            os.replace(tmp_name, self._pending_path)
-        except BaseException:
-            Path(tmp_name).unlink(missing_ok=True)
-            raise
+        atomic_write(self._pending_path, json.dumps(pending, sort_keys=True) + "\n")
 
     def spent_usd(self) -> float:
         with self._locked():

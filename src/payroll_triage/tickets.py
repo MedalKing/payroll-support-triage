@@ -11,10 +11,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import random
 import re
-import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -26,6 +24,7 @@ from payroll_triage.catalogue import Catalogue, load_catalogue
 from payroll_triage.llm import LLMClient, load_models_config
 from payroll_triage.prompts import load_prompt
 from payroll_triage.schemas import Case, Language, NonEmptyStr
+from payroll_triage.storage import atomic_write
 from sim.faults import generate_cases
 from sim.world import build_world
 
@@ -185,18 +184,6 @@ def _context_note_for(case: Case, cause_id: str, module: str) -> str:
     return case.body
 
 
-def _atomic_write(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(content)
-        os.replace(tmp_name, path)
-    except BaseException:
-        Path(tmp_name).unlink(missing_ok=True)
-        raise
-
-
 def rewrite_case(
     case: Case,
     *,
@@ -329,8 +316,8 @@ def generate_and_freeze(
     )
     manifest_text = manifest.model_dump_json(indent=2) + "\n"
 
-    _atomic_write(jsonl_path, content)
-    _atomic_write(manifest_path, manifest_text)
+    atomic_write(jsonl_path, content)
+    atomic_write(manifest_path, manifest_text)
     return jsonl_path, manifest_path
 
 

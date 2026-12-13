@@ -9,10 +9,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import os
 import random
 import sys
-import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Literal
@@ -20,6 +18,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from payroll_triage.schemas import Case, Language, NonEmptyStr
+from payroll_triage.storage import atomic_write
 from payroll_triage.tickets import (
     DEFAULT_CASES_DIR,
     HardCategory,
@@ -77,18 +76,6 @@ class EvalManifest(_Strict):
     seed: int
     total_count: int
     splits: dict[EvalSplit, SplitStats]
-
-
-def _atomic_write(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(content)
-        os.replace(tmp_name, path)
-    except BaseException:
-        Path(tmp_name).unlink(missing_ok=True)
-        raise
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -265,9 +252,9 @@ def build_eval_split(
     )
     manifest_content = manifest.model_dump_json(indent=2) + "\n"
 
-    _atomic_write(dev_path, dev_content)
-    _atomic_write(test_path, test_content)
-    _atomic_write(manifest_path, manifest_content)
+    atomic_write(dev_path, dev_content)
+    atomic_write(test_path, test_content)
+    atomic_write(manifest_path, manifest_content)
     return manifest
 
 
