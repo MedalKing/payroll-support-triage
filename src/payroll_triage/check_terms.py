@@ -162,8 +162,34 @@ def scan(root: Path, terms: list[str]) -> list[Hit]:
     return hits
 
 
+def scan_history(root: Path, terms: list[str]) -> list[Hit]:
+    """Scan all reachable commit messages, paths and text patches without printing content."""
+    command = [
+        "git",
+        "log",
+        "--all",
+        "--root",
+        "--full-history",
+        "-m",
+        "-p",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--format=%B",
+    ]
+    with subprocess.Popen(
+        command, cwd=root, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace"
+    ) as proc:
+        assert proc.stdout is not None
+        hits = scan_lines("history", proc.stdout, terms)
+    if proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, command)
+    return hits
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--history", action="store_true")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument(
         "--allow-missing",
@@ -186,6 +212,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     hits = scan(args.root, terms)
+    if args.history:
+        hits.extend(scan_history(args.root, terms))
     for hit in hits:
         print(hit)
     if hits:

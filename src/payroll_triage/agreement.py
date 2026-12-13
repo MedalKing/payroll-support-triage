@@ -40,7 +40,7 @@ if __name__ == "__main__":
     data = sample(records)
     if not path.exists():
         with path.open("x", newline="") as f:
-            writer = csv.writer(f,lineterminator="\n")
+            writer = csv.writer(f, lineterminator="\n")
             writer.writerow(["case", "supported", "step", "passage"])
             writer.writerows((k, "", s, p) for k, (s, p, _) in data.items())
     else:
