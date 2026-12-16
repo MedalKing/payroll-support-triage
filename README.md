@@ -44,8 +44,9 @@ those causes and decide when to ask a person for help.
 Development run on 2026-12-13 with `claude-haiku-5-5` and judge `claude-sonnet-5-5`.
 The [method](docs/eval.md) separates diagnosis from checklist support. Even when
 RAG found a correct cause, the judge often flagged unsupported advice. Use the
-passage link to check each recommendation. Human agreement and the held-out
-evaluation are pending.
+passage link to check each recommendation. Treat the grounded-step column as
+exploratory. The judge and human reviewer [agreed on 13 of 30 RAG steps](docs/eval.md#human-agreement)
+(43.3%, Cohen’s κ 0.141). The held-out evaluation is pending.
 
 ## How it works
 

@@ -65,8 +65,8 @@ and $0.181794 for the agent, separate from the inference column.
   Drain3 0.9.11 templating also left BM25 recall at 1.000, so it was removed.
 - **Grounded** is the share of returned steps supported in full by their cited
   passage according to the judge. A valid citation alone is insufficient.
-  RAG scored 58/88 and the agent 40/86. The independent agreement check is
-  pending. Both models belong to one family and share potential biases.
+  RAG scored 58/88 and the agent 40/86. [Human agreement](#human-agreement)
+  was weak. Both models belong to one family and share potential biases.
 - **USD** counts incremental inference spend. Median and nearest-rank p95 are
   milliseconds per ticket with eight concurrent hosted requests allowed.
   Cached counts are chat cache hits. A replay measures local processing time.
@@ -115,8 +115,31 @@ by request hash. A miss fails closed, and a drop greater than two percentage
 points in a quality metric fails the check. The cache includes only dev calls.
 `make eval SYSTEM=rag PROFILE=hosted` is a separate live run and can spend credit.
 
-For [the blind sample](../results/ratings.csv), mark supported as 1 only when
-the whole step follows from the passage, otherwise 0. Keep the text unchanged.
-The sample uses seed 42 and the first step of 30 RAG answers. Run
-`uv run python -m payroll_triage.agreement` for accuracy and Cohen's kappa.
-Record the comparison before the single authorized final evaluation.
+## Human agreement
+
+On 2026-12-16 the maintainer rated [30 dev steps](../results/ratings.csv)
+without seeing the judge's votes. Seed 42 selected the first step of each of
+30 sampled RAG answers with a checklist. The reviewer saw only the step and
+the cited passage. A 1 required support for the entire step, including any
+specific IDs and dates. The [v1 judge](../prompts/judge.v1.md) also saw only
+those two texts. Its prompt asked for full support but did not explicitly
+mention IDs or dates.
+
+| Human rating | Sonnet supported | Sonnet unsupported |
+| --- | ---: | ---: |
+| Supported | 7 | 0 |
+| Unsupported | 17 | 6 |
+
+Agreement was **13/30 (43.3%)** and **Cohen's κ was 0.141**. Every disagreement
+included an ID or date absent from the passage. For example, in row 3 the
+passage explains how to check the ledger mapping but never identifies pay
+type 1510. The ticket might supply that detail. This comparison cannot
+establish whether the detail was correct or why the judge accepted it.
+
+We kept v1 unchanged and report its grounded-step rate as an exploratory
+model estimate. Agreement was weak on this small RAG sample, and agent
+steps have no independent human rating. A future evaluation could check
+case details against the ticket and procedural advice against the runbook
+separately.
+
+Reproduce the comparison offline with `uv run python -m payroll_triage.agreement`.
