@@ -61,7 +61,10 @@ if st.button("Run triage", type="primary", disabled=not text.strip()):
             st.text(evidence)
     for step in result["steps"]:
         st.markdown("**Next check**")
-        st.text(step["text"]) if system in ("rag", "agent") else st.markdown(step["text"])
+        if system in ("rag", "agent"):
+            st.text(step["text"])
+        else:
+            st.markdown(step["text"])
         ref = step["citation"]
         rb, num = ref.split("#")
         p = books()[rb].passages[int(num) - 1]
