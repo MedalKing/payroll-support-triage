@@ -1,6 +1,5 @@
-# Runs on ci-runner-01 (self-hosted, a fresh runner container per job; this repo has three
-# runners, so the jobs below run side by side). Private repo only: before the repo goes public,
-# switch runs-on back to ubuntu-latest (see the pre-publish audit, #41).
+# Use the private runner pool only while the repository is private.
+# Public runs use GitHub-hosted machines. See docs/release.md before publication.
 name: CI
 
 on:
@@ -22,14 +21,14 @@ env:
 
 jobs:
   lint:
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","linux","x64"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - run: .github/ci-run.sh make lint
 
   test:
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","linux","x64"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +37,7 @@ jobs:
   # The denylist is a repo secret. Fork PRs get no secrets, so only they may skip
   # the check; everywhere else a missing denylist fails the build.
   forbidden-terms:
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","linux","x64"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -50,4 +49,4 @@ jobs:
             ${{ github.event_name == 'pull_request'
                 && github.event.pull_request.head.repo.full_name != github.repository
                 && '--allow-missing' || '' }}
-        run: .github/ci-run.sh uv run python -m payroll_triage.check_terms --history $ALLOW_MISSING
+        run: .github/ci-run.sh uv run python -m payroll_triage.check_terms --history ${ALLOW_MISSING:+"$ALLOW_MISSING"}

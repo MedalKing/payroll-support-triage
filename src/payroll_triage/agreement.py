@@ -38,15 +38,11 @@ if __name__ == "__main__":
     records = run("rag", load_eval_split("dev"), client=client)
     grade(client, records)
     data = sample(records)
-    if not path.exists():
-        with path.open("x", newline="") as f:
-            writer = csv.writer(f, lineterminator="\n")
-            writer.writerow(["case", "supported", "step", "passage"])
-            writer.writerows((k, "", s, p) for k, (s, p, _) in data.items())
-    else:
-        with path.open(newline="") as f:
-            rows = list(csv.DictReader(f))
-        if len(rows) != 30 or any(data[r["case"]][:2] != (r["step"], r["passage"]) for r in rows):
-            raise ValueError("Rating sheet does not match the sampled steps")
-        accuracy, kappa = agreement(data, {r["case"]: r["supported"] for r in rows})
-        print(f"Accuracy {accuracy:.3f}, Cohen's kappa {kappa:.3f}")
+    with path.open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    if len(rows) != len(data) or any(
+        data.get(r["case"], ())[:2] != (r["step"], r["passage"]) for r in rows
+    ):
+        raise ValueError("Rating sheet does not match the sampled steps")
+    accuracy, kappa = agreement(data, {r["case"]: r["supported"] for r in rows})
+    print(f"Accuracy {accuracy:.3f}, Cohen's kappa {kappa:.3f}")
