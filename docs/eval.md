@@ -46,8 +46,7 @@ in `data/cases/` (`v1.jsonl`, `hard.jsonl`, and `unknown.jsonl`) with seed `42`.
 
 ## Development measurements · 2026-12-13
 
-[Full results](../results/dev.md) use the 104 dev tickets. The 55 held-out cases have
-no scores yet. Triage used `claude-haiku-5-5` and grading used `claude-sonnet-5-5`
+[Full results](../results/dev.md) use the 104 dev tickets. The [held-out report](../results/final-eval-v1.md) covers the other 55 cases. Triage used `claude-haiku-5-5` and grading used `claude-sonnet-5-5`
 with [triage v1](../prompts/triage.v1.md) and [judge v1](../prompts/judge.v1.md).
 The judge batches up to ten cases at a time. Grading cost $0.181614 for RAG
 and $0.181794 for the agent, separate from the inference column.

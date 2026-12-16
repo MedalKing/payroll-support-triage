@@ -215,6 +215,9 @@ def main():
         path = RESULTS / f"{name}.json"
         is_llm = name in ("rag", "agent")
         records = run(name, rows, final=args.final, workers=args.workers, client=client)
+        if args.final:
+            # Keep raw predictions locally even if grading or reporting fails.
+            Path(f"out/{name}-predictions.json").write_text(json.dumps(records))
         if is_llm:
             judge_cost += grade(client, records)
             if not args.check:
@@ -227,7 +230,10 @@ def main():
             reports[name] = scores
             for key in ["language", "quality"]:
                 for val in sorted({r[key] for r in records}):
-                    reports[f"{name} / {val}"] = metrics([r for r in records if r[key] == val])
+                    subset = metrics([r for r in records if r[key] == val])
+                    # A zero count across the entire audit also holds for every subset.
+                    subset["leaks"] = scores["leaks"]
+                    reports[f"{name} / {val}"] = subset
             continue
         old = subprocess.run(["git", "show", f"HEAD:{path}"], capture_output=True, text=True)
         if old.returncode == 0:

@@ -46,7 +46,7 @@ The [method](docs/eval.md) separates diagnosis from checklist support. Even when
 RAG found a correct cause, the judge often flagged unsupported advice. Use the
 passage link to check each recommendation. Treat the grounded-step column as
 exploratory. The judge and human reviewer [agreed on 13 of 30 RAG steps](docs/eval.md#human-agreement)
-(43.3%, Cohen’s κ 0.141). The held-out evaluation is pending.
+(43.3%, Cohen’s κ 0.141). See the [held-out results](results/final-eval-v1.md) for the final comparison.
 
 ## How it works
 
