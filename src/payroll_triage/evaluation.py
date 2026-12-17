@@ -8,10 +8,10 @@ from time import perf_counter
 
 from payroll_triage.leakage import audit
 from payroll_triage.llm import DiskCache, LLMClient
-from payroll_triage.privacy import redact
+from payroll_triage.privacy import REPORT_ID, redact
 from payroll_triage.reasoning import Trace, diagnose, judge
 from payroll_triage.retrieval import Index
-from payroll_triage.schemas import TriageResult
+from payroll_triage.schemas import ChecklistStep
 from payroll_triage.systems import Ticket, load_eval_split, rules, train
 
 
@@ -46,6 +46,10 @@ def run(name, rows, *, final=False, profile="hosted", workers=1, client=None):
                 retrieval=name != "no-search",
             )
         latency = round(1000 * (perf_counter() - start), 2)
+        metadata = asdict(trace)
+        metadata["replaced_steps"] = [
+            json.loads(redact(s.model_dump_json())) for s in trace.replaced_steps
+        ]
         return dict(
             id=case.id,
             language=case.language,
@@ -53,22 +57,27 @@ def run(name, rows, *, final=False, profile="hosted", workers=1, client=None):
             truth=case.cause_ids,
             result=json.loads(redact(result.model_dump_json())),
             ms=latency,
-            **asdict(trace),
+            **metadata,
         )
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(predict, enumerate(rows)))
 
 
+def model_steps(record):
+    # The v1 judge measures model output, even if the UI shows a runbook fallback.
+    return record.get("replaced_steps") or record["result"]["steps"]
+
+
 def grade(client, records):
     cost = 0
     for start in range(0, len(records), 10):
         batch = records[start : start + 10]
-        steps = [step for r in batch for step in TriageResult.model_validate(r["result"]).steps]
+        steps = [ChecklistStep.model_validate(step) for r in batch for step in model_steps(r)]
         votes, spent = judge(client, steps)
         cost += spent
         for r in batch:
-            n = len(r["result"]["steps"])
+            n = len(model_steps(r))
             r["votes"], votes = votes[:n], votes[n:]
     return cost
 
@@ -110,6 +119,7 @@ def metrics(records, threshold=0.0):
         precision=correct / max(abstained, 1),
         recall=correct / max(n - known, 1),
         failures=failures / n,
+        check_fallbacks=sum(bool(r.get("replaced_steps")) for r in records),
         grounded=sum(votes) / len(votes) if votes else None,
         retrieval=sum(recall) / max(known, 1) if any(r["retrieved"] for r in records) else None,
         usd=sum(r["cost"] for r in records),
@@ -127,6 +137,7 @@ def table(scores):
         "precision",
         "recall",
         "failures",
+        "check_fallbacks",
         "grounded",
         "retrieval",
         "usd",
@@ -181,7 +192,12 @@ class Offline:
 
 def replay_client():
     return LLMClient(
-        profile="hosted", cache=Replay(), chat_provider=Offline(), embed_provider=Offline()
+        # Frozen dev requests predate the simulator report-ID exception.
+        redactor=lambda text: REPORT_ID.sub("ER-[HETU]", text),
+        profile="hosted",
+        cache=Replay(),
+        chat_provider=Offline(),
+        embed_provider=Offline(),
     )
 
 

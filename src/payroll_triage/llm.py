@@ -67,6 +67,10 @@ class BudgetExceededError(LlmError):
     """A billed call would exceed the project or per-run USD budget cap."""
 
 
+class TicketBudgetExceededError(BudgetExceededError):
+    """A model call would exceed this ticket's remaining allowance."""
+
+
 class LedgerError(LlmError):
     """Budget ledger file is corrupted or contains invalid monetary values."""
 
@@ -922,7 +926,7 @@ class LLMClient:
             )
             est_cost = rates.cost_usd(est_input, effective_max_tokens)
             if remaining_usd is not None and est_cost > remaining_usd:
-                raise BudgetExceededError("ticket budget exceeded")
+                raise TicketBudgetExceededError("ticket budget exceeded")
             reservation_id = self.ledger.reserve(est_cost, run_spent_usd=self._run_spent_usd)
 
         try:

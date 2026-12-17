@@ -14,3 +14,25 @@ No prompt or label was changed to fit these examples. The next experiment
 would compare check passages for both candidates sharing a code, then measure
 whether top-1 and grounded-step rate improve together. Keep human review for
 ambiguous cases and any step involving payments.
+
+## When the check belongs to another cause
+
+Review of saved held-out answers found two steps the judge accepted.
+In `sim-7-00044`, REG-004 ranked first but the only check cited
+`RB-ACL-002#2`, a secondary candidate. In `sim-7-00067`, LED-001 was
+the sole diagnosis but the advice cited `RB-LED-005#3` about changing
+a mapping. Passage support alone cannot establish relevance to the diagnosis.
+
+The current assistant still requires retrieved citations and causes. If
+no step cites the primary cause or a step cites an unranked cause, it
+replaces the whole checklist with the primary runbook's **Check** passage.
+This preserves the ranked diagnosis and avoids another model call. It
+cannot establish that the diagnosis is correct or that a model step with
+a matching citation accurately describes the passage.
+
+Offline dev replay replaced 3 of 104 RAG checklists and 3 of 104 agent
+checklists (denominators include abstentions). The evaluation reports
+`check_fallbacks` as a count and grades the original model steps, so a
+copied check earns no additional judge credit. Refusals, ticket budget
+stops and excessive tool calls count as failures even though the UI
+routes them to human review. The held-out scores remain historical.

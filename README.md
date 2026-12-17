@@ -40,13 +40,17 @@ On 2026-12-16 we evaluated all systems once on 55 frozen synthetic tickets. The 
 | Single-call RAG | 95.7% | 95.7% | 100% / 87.5% | 78.3% | 4.09 s |
 | Tool-calling agent | 100% | 100% | 100% / 100% | 66.0% | 5.29 s |
 
+The agent got two more diagnoses right than RAG. Its median response took 1.2 seconds longer and its triage calls cost about 50% more ($0.0472 vs $0.0315 across 55 tickets). For a fast first check, RAG also had the higher passage-support score.
+
 Both model systems used `claude-haiku-5-5`. Total spend was $0.2771 including grading by `claude-sonnet-5-5`. The [full report](results/final-eval-v1.md) breaks down retrieval, validation failures, cost and latency by language and ticket quality.
 
 ### How to interpret the scores
 
 - **Diagnosis** counts a hit when any labelled cause appears in the requested rank range. A multi-cause ticket can score a hit even if another cause is missed. Abstention measures recognition of out-of-scope requests.
 - **Grounding** asks whether the cited passage supports the entire suggested step. The judge and a human reviewer [often disagreed on dev](docs/eval.md#human-agreement), particularly on ticket-specific details absent from the passage. Both models belong to the same family. Treat these rates as exploratory.
-- **Limits** include a small test set, repeated simulator templates and invented errors. Shared codes can point to several causes. In one [dev failure](docs/error-analysis.md), a supported checklist step still accompanied the wrong diagnosis. These results cannot establish performance on real payroll tickets.
+- **Limits** include a small test set, repeated simulator templates and invented errors. Shared codes can point to several causes. In one [dev failure](docs/error-analysis.md), a supported checklist step still accompanied the wrong diagnosis. In [eight separate stress probes](docs/eval.md#missing-and-misleading-codes), rules failed every case when codes were absent, unfamiliar or misleading. These results cannot establish performance on real payroll tickets.
+
+The table describes the original run. The current demo [checks whether citations match the diagnosis](docs/error-analysis.md#when-the-check-belongs-to-another-cause) before displaying advice. We have kept the held-out set frozen.
 
 ## How it works
 

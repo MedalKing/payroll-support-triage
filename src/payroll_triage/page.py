@@ -25,10 +25,22 @@ choices = {c.subject: Ticket.from_case(c) for c in samples}
 choices["Paste a new ticket"] = None
 selection = st.selectbox("Example", list(choices))
 ticket = choices[selection]
-text = st.text_area(
-    "Ticket and diagnostic details", ticket.text() if ticket else "", key=selection, height=140
+language = st.selectbox(
+    "Ticket language",
+    ["en", "fi"],
+    index=int(bool(ticket and ticket.language == "fi")),
+    key=f"language-{selection}",
+    format_func={"en": "English", "fi": "Finnish"}.get,
 )
-unchanged = bool(ticket and text == ticket.text())
+text = st.text_area(
+    "Ticket and diagnostic details",
+    ticket.text() if ticket else "",
+    key=selection,
+    height=160,
+    max_chars=12000,
+    help="For edited tickets, use the first line as the subject and the rest as the body.",
+)
+unchanged = bool(ticket and text == ticket.text() and language == ticket.language)
 systems = ["rules"]
 if unchanged:
     systems = ["rag (recorded)", "agent (recorded)", "rules"]
@@ -39,7 +51,10 @@ system = choice.split()[0]
 cached = "recorded" in choice
 if st.button("Run triage", type="primary", disabled=not text.strip()):
     if not unchanged:
-        ticket = Ticket(subject=selection, body=text)
+        first, _, rest = text.strip().partition("\n")
+        ticket = Ticket(
+            subject=first if rest.strip() else "—", body=rest.strip() or first, language=language
+        )
     req = urllib.request.Request(
         f"http://127.0.0.1:8000/triage?system={system}&cached={cached}",
         data=ticket.model_dump_json().encode(),
@@ -53,6 +68,8 @@ if st.button("Run triage", type="primary", disabled=not text.strip()):
         st.stop()
     if result["unknown"]:
         st.warning("Needs human review · " + result["unknown_reason"])
+    else:
+        st.caption("Scores rank possible causes. They are not calibrated probabilities.")
     for c in result["causes"]:
         book = books()["RB-" + c["cause_id"]]
         st.subheader(f"{book.title} · {c['confidence']:.0%}")
@@ -60,7 +77,8 @@ if st.button("Run triage", type="primary", disabled=not text.strip()):
         for evidence in c["evidence"]:
             st.text(evidence)
     for step in result["steps"]:
-        st.markdown("**Next check**")
+        cause = step["citation"].split("#")[0][3:]
+        st.markdown(f"**Next check · {cause}**")
         if system in ("rag", "agent"):
             st.text(step["text"])
         else:
