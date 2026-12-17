@@ -127,7 +127,9 @@ def test_agent_caps(ticket, tmp_path):
         cache=DiskCache(tmp_path),
         ledger=BudgetLedger(tmp_path / "ledger", 1),
     )
-    assert diagnose(ticket, Index(), client, Trace(), agent=True, cap=0).unknown
+    trace = Trace()
+    assert diagnose(ticket, Index(), client, trace, agent=True, cap=0).unknown
+    assert trace.failed
     assert not provider.payloads
     trace = Trace()
     assert diagnose(ticket, Index(), client, trace, agent=True, limit=2).unknown
@@ -170,3 +172,94 @@ def test_agreement():
     assert agreement(data, {"a": "1", "b": "0"}) == (1, 1)
     with pytest.raises(ValueError):
         agreement(data, {"a": ""})
+
+
+def test_report_redaction():
+    assert redact("ER-202701-1234 010101-901K") == "ER-202701-1234 [HETU]"
+    assert redact("ER-010101-901K ER-202713-1234") == "ER-[HETU] ER-[HETU]"
+
+
+@pytest.mark.parametrize("secondary", [True, False])
+def test_wrong_runbook_replaced(ticket, secondary):
+    from types import SimpleNamespace
+
+    proposed = rules(ticket)
+    if secondary:
+        proposed.causes.append(proposed.causes[0].model_copy(update={"cause_id": "BNK-001"}))
+    proposed.steps[0] = proposed.steps[0].model_copy(
+        update={"citation": "RB-BNK-001#1", "text": "Wrong advice"}
+    )
+    response = SimpleNamespace(
+        text=proposed.model_dump_json(), cost_usd=0, cached=False, refused=False
+    )
+    trace = Trace()
+    result = diagnose(ticket, Index(), SimpleNamespace(chat=lambda *a, **k: response), trace)
+    assert "RB-BNK-001#1" in trace.retrieved
+    assert trace.replaced_steps == proposed.steps
+    assert result == proposed.model_copy(update={"steps": rules(ticket).steps})
+    assert result.steps[0].citation in trace.retrieved
+
+
+@pytest.mark.parametrize("refused", [True, False])
+def test_abort_is_not_correct_abstention(ticket, refused):
+    from types import SimpleNamespace
+
+    calls = [ToolCall(id=str(i), name="search_kb", input={"query": "bank"}) for i in range(6)]
+    response = SimpleNamespace(
+        text="", cost_usd=0, cached=False, refused=refused, tool_calls=[] if refused else calls
+    )
+    trace = Trace()
+    result = diagnose(
+        ticket, Index(), SimpleNamespace(chat=lambda *a, **k: response), trace, agent=True
+    )
+    assert result.unknown and trace.failed
+    row = dict(
+        truth=[],
+        result=result.model_dump(),
+        retrieved=[],
+        failed=trace.failed,
+        ms=0,
+        cost=0,
+        cached=0,
+    )
+    assert metrics([row])["recall"] == 0
+
+
+def test_ticket_details():
+    from payroll_triage.agreement import detail_audit
+
+    ticket = Ticket(subject="Pay type 1510", body="2027-01-03 U-1534")
+    data = {"x": ("Check 1510 on 2027-01-03 for U-153", "Check 1510", True)}
+    assert detail_audit(data, {"x": ticket}) == (1, 1)
+    ticket.body += " U-153"
+    assert detail_audit(data, {"x": ticket}) == (1, 0)
+
+
+def test_stress_retrieval():
+    from payroll_triage.stress import probe
+
+    known = [(truth, hits) for _, truth, _, hits in probe() if truth]
+    assert len(known) == 6 and all(truth in hits for truth, hits in known)
+
+
+def test_edited_finnish_ticket(monkeypatch):
+    import io
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    submitted = []
+
+    def submit(request, timeout):
+        submitted.append(Ticket.model_validate_json(request.data))
+        return io.BytesIO(rules(submitted[-1]).model_dump_json().encode())
+
+    monkeypatch.setenv("TRIAGE_OFFLINE", "1")
+    monkeypatch.setattr("urllib.request.urlopen", submit)
+    app = AppTest.from_file(str(Path(api.__file__).with_name("page.py"))).run()
+    app.selectbox[0].select_index(2).run()
+    app.text_area[0].input("Uusi aihe\nUusi viesti").run()
+    assert app.radio[0].options == ["rules"]
+    app.button[0].click().run()
+    assert not app.exception
+    assert submitted == [Ticket(subject="Uusi aihe", body="Uusi viesti", language="fi")]

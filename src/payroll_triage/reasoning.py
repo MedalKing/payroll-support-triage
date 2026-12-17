@@ -7,10 +7,10 @@ from pathlib import Path
 from pydantic import StrictBool, TypeAdapter, ValidationError
 
 from payroll_triage.kb import passages
-from payroll_triage.llm import BudgetExceededError, Message
+from payroll_triage.llm import Message, TicketBudgetExceededError
 from payroll_triage.privacy import redact
 from payroll_triage.prompts import load_prompt
-from payroll_triage.schemas import TriageResult
+from payroll_triage.schemas import ChecklistStep, TriageResult
 from payroll_triage.systems import books, unknown
 from payroll_triage.tools import ANOMALY, DEFS, CodeInfo, Hit, Hits, execute, search
 
@@ -27,6 +27,25 @@ class Trace:
     failed: bool = False
     cached: int = 0
     requests: int = 0
+    replaced_steps: list[ChecklistStep] = field(default_factory=list)
+
+    def fail(self, reason):
+        self.failed = True
+        return unknown(reason)
+
+
+def align_steps(answer, trace):
+    """Keep the original model steps for evaluation only."""
+    if answer.unknown:
+        return answer
+    primary = answer.causes[0].cause_id
+    cited = {s.citation.split("#")[0][3:] for s in answer.steps}
+    if primary in cited and cited <= {c.cause_id for c in answer.causes}:
+        return answer
+    trace.replaced_steps = answer.steps
+    check = books()["RB-" + primary].passages[1]
+    trace.retrieved.append(check.id)
+    return answer.model_copy(update={"steps": [ChecklistStep(citation=check.id, text=check.text)]})
 
 
 def diagnose(
@@ -70,21 +89,19 @@ def diagnose(
                 tools=tools if agent and step < limit - 1 and not repaired else (),
                 remaining_usd=cap - trace.cost,
             )
-        except BudgetExceededError as err:
-            if "ticket budget" not in str(err):
-                raise
-            return unknown("Ticket budget reached.")
+        except TicketBudgetExceededError:
+            return trace.fail("Ticket budget reached.")
         trace.cost += response.cost_usd
         trace.requests += 1
         trace.cached += int(response.cached)
         if response.refused:
-            return unknown("Model refused.")
+            return trace.fail("Model refused.")
         if agent and response.tool_calls:
             history.append(
                 Message(role="assistant", content=response.text, tool_calls=response.tool_calls)
             )
             if len(response.tool_calls) > 5:
-                return unknown("Too many tool calls.")
+                return trace.fail("Too many tool calls.")
             for call in response.tool_calls:
                 result = execute(call, index, ticket, simulator=simulator, anomalies=anomalies)
                 if not retrieval and isinstance(result, CodeInfo):
@@ -114,7 +131,7 @@ def diagnose(
             ):
                 if answer.causes and answer.causes[0].confidence < THRESHOLD:
                     return unknown("Below confidence threshold.")
-                return answer
+                return align_steps(answer, trace)
         except ValidationError:
             pass
         if repaired:
@@ -128,8 +145,7 @@ def diagnose(
                 ),
             ]
         )
-    trace.failed = True
-    return unknown("No valid grounded response within the step limit.")
+    return trace.fail("No valid grounded response within the step limit.")
 
 
 def judge(client, steps):

@@ -142,3 +142,33 @@ case details against the ticket and procedural advice against the runbook
 separately.
 
 Reproduce the comparison offline with `uv run python -m payroll_triage.agreement`.
+
+### Ticket detail audit
+
+The agreement command also compares literal IDs, ISO dates, periods and
+three- or four-digit numbers in the original steps against the passage
+and then the ticket. Of 30 steps, 22 contained extra details. For 21 of
+those, all matched the ticket exactly. The remaining flag was a standalone
+year written as part of a date in the ticket. This is a diagnostic for
+manual review. A matching number can refer to the wrong entity, and the
+check misses other formats. It does not change the human or judge ratings.
+
+Live redaction preserves simulator report references of the form
+`ER-202701-1234`. Offline replay keeps the old masking for request hashes
+so that the recorded answers and the human sample stay reproducible.
+
+## Missing and misleading codes
+
+On dev, 84 of 88 known tickets contain a catalogued code and none of the
+16 unknowns do. Run `uv run python -m payroll_triage.stress` for eight
+separate hand-written probes. These do not enter training or eval-v1.
+
+| Evidence | Rules | BM25 top-five recall |
+| --- | --- | --- |
+| Missing logs | Abstained on both known cases | 2/2 |
+| Unseen codes | Abstained on both known cases | 2/2 |
+| Stale, contradictory codes | Wrong diagnosis on both | 2/2 |
+| Unrelated requests with known codes | No abstentions on two unknowns | — |
+
+The probes cover two causes with explicit symptoms. Retrieval alone makes
+no abstention decision. No model was run on these probes.

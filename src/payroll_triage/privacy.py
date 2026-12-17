@@ -5,6 +5,8 @@ import re
 from sim.world import FIRST_NAMES_F, FIRST_NAMES_M, LAST_NAMES
 
 _NAMES = "|".join((*FIRST_NAMES_F, *FIRST_NAMES_M, *LAST_NAMES))
+# Simulator report IDs have an impossible birth month (27) in DDMMYY.
+REPORT_ID = re.compile(r"\bER-2027(?:0[1-9]|1[0-2])-[0-9]{4}\b")
 _PATTERNS = [
     (re.compile(pattern, re.I), tag)
     for pattern, tag in [
@@ -27,5 +29,11 @@ def redact(text: str) -> str:
 
 def _mask(text):
     for pattern, tag in _PATTERNS:
-        text = pattern.sub(f"[{tag}]", text)
+        if tag == "HETU":
+            reports = {m.start() + len("ER-") for m in REPORT_ID.finditer(text)}
+            text = pattern.sub(
+                lambda m, reports=reports: m[0] if m.start() in reports else "[HETU]", text
+            )
+        else:
+            text = pattern.sub(f"[{tag}]", text)
     return text
