@@ -2,6 +2,10 @@
 
 Saldovik ranks likely causes of English and Finnish support tickets for a fictional Nordic payroll and invoicing app, cites a runbook for the next check, and flags uncertain cases for human review.
 
+**[Try the live demo](https://saldovik-demo.calmdesert-2585d0f9.swedencentral.azurecontainerapps.io/)** · No sign-in or API key required. The first visit after a quiet period may take a moment.
+
+Select **Run triage** on the first ticket to see why a new hire missed a payment. Then try the feature request to see a handoff to human review. Use synthetic data only.
+
 ![A missing payment gets a cited check and a feature request goes to human review](docs/demo.gif)
 
 [Watch the recording](docs/demo.mp4) · [Held-out results](results/final-eval-v1.md) · [Error analysis](docs/error-analysis.md)
@@ -11,6 +15,12 @@ Saldovik ranks likely causes of English and Finnish support tickets for a fictio
 A new hire is missing a payment. The customer blames payroll, but the bank batch has one fewer payment than the payroll run has employees. A missing bank account could explain both observations. A support engineer needs a way to check that hypothesis before changing anything.
 
 The demo shows the evidence behind each suggestion and the exact passage it cites. All tools are read-only. The assistant cannot change payroll or send payments.
+
+## Hosted demo
+
+Azure Container Apps runs the [v1.0.0 image](https://github.com/MedalKing/payroll-support-triage/releases/tag/v1.0.0) in Sweden Central with zero to one replica. Only Streamlit is public. FastAPI listens on loopback. With `TRIAGE_OFFLINE=1` and no model credentials, the demo makes no paid model calls. RAG and agent answers replay recorded examples. Edited tickets use the rules baseline.
+
+The replica limit bounds concurrency at the container level. Azure compute, registry storage and logs can still consume subscription credits.
 
 ## Try it locally
 
